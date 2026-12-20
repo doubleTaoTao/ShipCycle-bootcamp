@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+.note{border-left:3px solid var(--brand);background:var(--brand-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:14px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ln-ret{stroke:var(--line-strong);stroke-width:1.2;fill:none;stroke-dasharray:4 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.life{stroke:var(--line);stroke-dasharray:3 5}
+.act{fill:var(--brand-soft);stroke:var(--brand)}
+.act-n{fill:var(--zone-mid);stroke:var(--line-strong)}
+.frag{fill:none;stroke:var(--line-strong)}
+.frag-tab{fill:var(--zone-mid);stroke:var(--line-strong)}
+.t-frag{font:600 11px var(--font-mono);fill:var(--muted)}
+.t-guard{font:11.5px var(--font-mono);fill:var(--muted)}
+.num-c{fill:var(--brand)}
+.num-t{font:600 10.5px var(--font-ui);fill:var(--surface)}
+.note-svg{fill:var(--zone-low);stroke:var(--zone-low-line)}
+.halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+/* side nav */
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 目标与术语</a>
+  <a href="#s2">2 分层架构</a>
+  <a href="#s3">3 新增模块·功能·组件</a>
+  <a href="#s4">4 关键设计</a>
+  <a href="#s5">5 关键时序</a>
+  <a href="#s6">6 接口一览</a>
+  <a href="#s7">7 部署与配置</a>
+  <a href="#s8">8 测试与交付</a>
+</nav>
+<main class="page">
+
+<header class="prose">
+<p class="eyebrow">ShipCycle · v3.0 · 需求看板</p>
+<h1>ShipCycle 技术架构 · v3.0</h1>
+<p class="lede">v3.0 在 v2.0 的基础上新增按「该谁动手」组织的需求看板、统一的工作台外壳，以及把等待人工从终态里拿出来的交付生命周期状态机。本文描述 v3.0 的新增与改动；浅绿色半透明块表示 v3.0 新增或扩展的部分。</p>
+<p><span class="badge">v3.0 · 需求看板</span></p>
+</header>
+
+<section id="s1">
+<div class="prose">
+<h2>1 目标与术语</h2>
+<p>v2.0 把需求进度、运行、规格步骤与规格包版本写在各自的表里，但等待人工仍被当作终态。v3.0 把对象拆开，让需求、规格包、运行、步骤 / Cycle、看板各管一件事，并把等待人工从终态里拿出来。</p>
+<table>
+<tr><th>术语</th><th>含义</th></tr>
+<tr><td>需求看板</td><td>项目级只读投影：<code>GET /api/v1/projects/{key}/board</code>，四栏 decision / working / review / delivery</td></tr>
+<tr><td>看板投影 derive()</td><td>纯函数，根据需求状态、最近运行、澄清、工作流、规格包推导栏位与下一步，不写库</td></tr>
+<tr><td>等待人工</td><td><code>awaiting_review</code> 与 <code>handed_off</code>：不是终态，等待人采纳、确认、批准、打回或接管</td></tr>
+<tr><td>真正终态</td><td><code>succeeded</code> / <code>failed</code> / <code>cancelled</code></td></tr>
+<tr><td>人工接管</td><td>对 <code>handed_off</code> 运行执行 resume（恢复）/ retry（作为新运行重试）/ terminate（终止）</td></tr>
+</table>
+</div>
+</section>
+
+<section id="s2">
+<div class="prose">
+<h2>2 分层架构（v3.0 增量）</h2>
+<p>v3.0 的改动落在三处：API 控制面新增看板与评审出口路由；领域层新增看板推导与需求转移；前端新增看板页与 232px 文字侧栏外壳。</p>
+</div>
+<figure>
+<div class="canvas">
+<svg viewBox="0 0 1000 420" role="img" aria-label="v3 分层架构">
+  <rect class="zone-hi" x="20" y="20" width="960" height="110" rx="8"/>
+  <rect class="zone-mid" x="20" y="140" width="960" height="120" rx="8"/>
+  <rect class="zone-mid" x="20" y="270" width="960" height="130" rx="8"/>
+  <text class="t-zone" x="40" y="44">工作台 · React + TS</text>
+  <rect class="box" x="40" y="58" width="170" height="52" rx="6"/>
+  <text class="t-b" x="125" y="82" text-anchor="middle">研发助理 / 运行 / 规格包</text>
+  <text class="t-s" x="125" y="98" text-anchor="middle">v1–v2</text>
+  <rect class="box-new" x="230" y="58" width="170" height="52" rx="6"/>
+  <text class="t-b on-new" x="315" y="82" text-anchor="middle">需求看板 Board.tsx</text>
+  <text class="t-s on-new" x="315" y="98" text-anchor="middle">v3 新增</text>
+  <rect class="box-new" x="420" y="58" width="170" height="52" rx="6"/>
+  <text class="t-b on-new" x="505" y="82" text-anchor="middle">232px 文字侧栏壳</text>
+  <text class="t-s on-new" x="505" y="98" text-anchor="middle">v3 新增</text>
+  <rect class="box-new" x="610" y="58" width="180" height="52" rx="6"/>
+  <text class="t-b on-new" x="700" y="82" text-anchor="middle">SignalBar / NextBadge</text>
+  <text class="t-s on-new" x="700" y="98" text-anchor="middle">DeliveryPath / SideSheet / Modal</text>
+
+  <text class="t-zone" x="40" y="164">API 控制面 · FastAPI</text>
+  <rect class="box" x="40" y="178" width="200" height="58" rx="6"/>
+  <text class="t-b" x="140" y="204" text-anchor="middle">既有路由</text>
+  <text class="t-s" x="140" y="220" text-anchor="middle">requirements / runs / specs / knowledge</text>
+  <rect class="box-new" x="260" y="178" width="190" height="58" rx="6"/>
+  <text class="t-b on-new" x="355" y="204" text-anchor="middle">GET /projects/{key}/board</text>
+  <text class="t-s on-new" x="355" y="220" text-anchor="middle">v3 新增</text>
+  <rect class="box-new" x="470" y="178" width="170" height="58" rx="6"/>
+  <text class="t-b on-new" x="555" y="204" text-anchor="middle">runs/{id}/approve · reject</text>
+  <text class="t-s on-new" x="555" y="220" text-anchor="middle">v3 新增</text>
+  <rect class="box-new" x="660" y="178" width="170" height="58" rx="6"/>
+  <text class="t-b on-new" x="745" y="204" text-anchor="middle">resume · retry · terminate</text>
+  <text class="t-s on-new" x="745" y="220" text-anchor="middle">人工接管</text>
+
+  <text class="t-zone" x="40" y="294">领域 / 引擎层</text>
+  <rect class="box" x="40" y="308" width="200" height="70" rx="6"/>
+  <text class="t-b" x="140" y="336" text-anchor="middle">states / executor / spec</text>
+  <text class="t-s" x="140" y="352" text-anchor="middle">Run 状态机 · 交付循环</text>
+  <rect class="box-new" x="260" y="308" width="200" height="70" rx="6"/>
+  <text class="t-b on-new" x="360" y="336" text-anchor="middle">domain/board.py · derive()</text>
+  <text class="t-s on-new" x="360" y="352" text-anchor="middle">看板栏位与下一步（纯函数）</text>
+  <rect class="box-new" x="480" y="308" width="180" height="70" rx="6"/>
+  <text class="t-b on-new" x="570" y="336" text-anchor="middle">domain/requirement.py</text>
+  <text class="t-s on-new" x="570" y="352" text-anchor="middle">需求状态转移</text>
+  <rect class="box" x="680" y="308" width="270" height="70" rx="6"/>
+  <text class="t-b" x="815" y="336" text-anchor="middle">PostgreSQL 16 · pgvector</text>
+  <text class="t-s" x="815" y="352" text-anchor="middle">表结构与迁移不变；看板只读</text>
+</svg>
+</div>
+<div class="legend"><span><i class="sw sw--new"></i>v3 新增或扩展</span><span><i class="sw sw--hi"></i>可信区</span></div>
+</figure>
+</section>
+
+<section id="s3">
+<div class="prose">
+<h2>3 v3.0 新增模块、功能与组件</h2>
+</div>
+<div class="table-wrap"><table>
+<tr><th>能力</th><th>负责</th><th>实现</th></tr>
+<tr><td>看板接口</td><td>API</td><td><span class="tag">v3</span> <code>GET /api/v1/projects/{key}/board</code> 返回 <code>summary</code> + <code>items[]</code></td></tr>
+<tr><td>栏位推导</td><td>领域</td><td><span class="tag">v3</span> <code>shipcycle/domain/board.py</code> 的 <code>derive()</code> / <code>summarize()</code></td></tr>
+<tr><td>需求转移</td><td>领域</td><td><span class="tag">v3</span> <code>shipcycle/domain/requirement.py</code></td></tr>
+<tr><td>代码评审出口</td><td>API / 引擎</td><td><span class="tag">v3</span> <code>POST /runs/{id}/approve</code>、<code>POST /runs/{id}/reject</code>，批准后需求可进入 <code>done</code></td></tr>
+<tr><td>人工接管</td><td>API / 引擎</td><td><span class="tag">v3</span> <code>POST /runs/{id}/resume</code>、<code>retry</code>，terminate 走 <code>/cancel</code>；前端弹窗选择</td></tr>
+<tr><td>项目级规格包列表</td><td>API</td><td><span class="tag">v3</span> <code>GET /projects/{key}/specs</code>（修 N+1）；需求详情增加 <code>board</code> 字段</td></tr>
+<tr><td>看板页面</td><td>前端</td><td><span class="tag">v3</span> <code>pages/Board.tsx</code>、<code>board.css</code>：四栏、筛选写入 URL、列表视图、快速查看抽屉、新建需求弹窗</td></tr>
+<tr><td>工作台外壳</td><td>前端</td><td><span class="tag">v3</span> <code>shell.tsx</code>：232px 文字侧栏可收起为 64px；研发助理 / 知识库列表迁入页内</td></tr>
+<tr><td>组件</td><td>前端</td><td><span class="tag">v3</span> <code>ui.tsx</code>：<code>SignalBar</code>、<code>NextBadge</code>、<code>DeliveryPath</code>、<code>SideSheet</code>、<code>Modal</code></td></tr>
+</table></div>
+</section>
+
+<section id="s4">
+<div class="prose">
+<h2>4 关键设计</h2>
+<h3>4.1 看板四栏</h3>
+<table>
+<tr><th>栏位</th><th>含义</th><th>下一步动作示例</th></tr>
+<tr><td>decision · 待决定</td><td>需要人先做决定才能推进</td><td>clarify、retry_clarify、start_workflow、retry_workflow、start_code、retry_code、resolve_handoff</td></tr>
+<tr><td>working · 处理中</td><td>AI 正在执行</td><td>查看运行</td></tr>
+<tr><td>review · 待评审</td><td>机器已完成，等人评审或确认</td><td>review_run、confirm_spec、accept_clarification</td></tr>
+<tr><td>delivery · 已交付</td><td>需求已完成（<code>done</code>）</td><td>无（已完成）</td></tr>
+</table>
+<p><code>summarize()</code> 统计各栏数量；<code>actionable</code> 覆盖 decision 与 review 两栏中当前身份可处理的条目，<code>error</code> 仍只看 decision。</p>
+<h3>4.2 Run 状态的新语义</h3>
+<table>
+<tr><th>分组</th><th>取值</th><th>说明</th></tr>
+<tr><td>进行中</td><td><code>ready</code> <code>executing</code> <code>verifying</code> <code>feedback</code> <code>repairing</code></td><td>机器在推进</td></tr>
+<tr><td>等待人工</td><td><code>awaiting_review</code> <code>handed_off</code></td><td>等待采纳 / 确认 / 批准 / 打回 / 接管</td></tr>
+<tr><td>终态</td><td><code>succeeded</code> <code>failed</code> <code>cancelled</code></td><td>只有这三个是真正终止</td></tr>
+</table>
+<p>10 个枚举值保留。澄清成功停在 <code>awaiting_review</code>，采纳后 <code>succeeded</code>、需求 <code>clarified</code>；规格确认后工作流运行 <code>succeeded</code>；代码评审批准后 <code>succeeded</code>、需求可进入 <code>done</code>；打回且有预算走修复，否则转人工。</p>
+<h3>4.3 需求转移</h3>
+<p><code>pending → clarified → active → done</code> 由 <code>requirement.py</code> 的转移函数校验，非法转移返回冲突。</p>
+</div>
+<figure>
+<div class="canvas">
+<svg viewBox="0 0 1000 210" role="img" aria-label="v3 生命周期状态">
+  <rect class="box" x="30" y="70" width="130" height="54" rx="8"/><text class="t-b" x="95" y="94" text-anchor="middle">ready</text><text class="t-s" x="95" y="110" text-anchor="middle">待执行</text>
+  <rect class="box" x="210" y="70" width="130" height="54" rx="8"/><text class="t-b" x="275" y="94" text-anchor="middle">executing</text>
+  <rect class="box" x="390" y="70" width="130" height="54" rx="8"/><text class="t-b" x="455" y="94" text-anchor="middle">verifying</text>
+  <rect class="box-new" x="580" y="20" width="160" height="54" rx="8"/><text class="t-b on-new" x="660" y="44" text-anchor="middle">awaiting_review</text><text class="t-s on-new" x="660" y="60" text-anchor="middle">等待人工（非终态）</text>
+  <rect class="box-new" x="580" y="120" width="160" height="54" rx="8"/><text class="t-b on-new" x="660" y="144" text-anchor="middle">handed_off</text><text class="t-s on-new" x="660" y="160" text-anchor="middle">等待接管（非终态）</text>
+  <rect class="box-new" x="800" y="70" width="160" height="54" rx="8"/><text class="t-b on-new" x="880" y="94" text-anchor="middle">succeeded / failed</text><text class="t-s on-new" x="880" y="110" text-anchor="middle">真正终态</text>
+  <line class="ln-brand" x1="160" y1="97" x2="210" y2="97" marker-end="url(#a)"/>
+  <line class="ln-brand" x1="340" y1="97" x2="390" y2="97" marker-end="url(#a)"/>
+  <line class="ln-brand" x1="520" y1="90" x2="580" y2="55" marker-end="url(#a)"/>
+  <line class="ln" x1="520" y1="104" x2="580" y2="140" marker-end="url(#a)"/>
+  <line class="ln-brand" x1="740" y1="47" x2="830" y2="70" marker-end="url(#a)"/>
+  <line class="ln-brand" x1="740" y1="140" x2="860" y2="124" marker-end="url(#a)"/>
+  <line class="ln-ret" x1="640" y1="20" x2="300" y2="70" marker-end="url(#a)"/>
+  <text class="t-s on-new" x="460" y="16">采纳 / 确认 / 批准</text>
+  <text class="t-s on-new" x="520" y="184">人工接管：resume → ready；retry 新建运行；terminate（/cancel）→ cancelled</text>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--brand)"/></marker></defs>
+</svg>
+</div>
+<figcaption>图 2 v3.0 状态语义：等待人工不再是终态；代码评审打回走修复或转人工。</figcaption>
+</figure>
+</section>
+
+<section id="s5">
+<div class="prose">
+<h2>5 关键时序</h2>
+<h3>5.1 代码评审批准</h3>
+<table>
+<tr><th>步骤</th><th>参与方</th><th>发生什么</th></tr>
+<tr><td>1</td><td>Worker</td><td>代码运行三关通过 → <code>awaiting_review</code></td></tr>
+<tr><td>2</td><td>看板</td><td>derive() 返回 review 栏「待评审代码」</td></tr>
+<tr><td>3</td><td>人</td><td><code>POST /runs/{id}/approve</code></td></tr>
+<tr><td>4</td><td>平台</td><td>运行 → <code>succeeded</code>，需求可进入 <code>done</code></td></tr>
+</table>
+<h3>5.2 人工接管</h3>
+<table>
+<tr><th>步骤</th><th>参与方</th><th>发生什么</th></tr>
+<tr><td>1</td><td>Worker</td><td>修复用尽 / 越界 / 高风险 → <code>handed_off</code></td></tr>
+<tr><td>2</td><td>前端</td><td>运行详情弹窗选择 resume / retry / terminate</td></tr>
+<tr><td>3</td><td>API</td><td>resume → <code>ready</code> 续跑（不重置 cycle_count）；retry 新建运行；terminate 调用 <code>/cancel</code> → <code>cancelled</code></td></tr>
+</table>
+</div>
+</section>
+
+<section id="s6">
+<div class="prose"><h2>6 接口一览（v3.0 新增）</h2>
+<table>
+<tr><th>方法</th><th>路径</th><th>说明</th></tr>
+<tr><td>GET</td><td><code>/api/v1/projects/{key}/board</code></td><td>项目看板：summary + items</td></tr>
+<tr><td>GET</td><td><code>/api/v1/projects/{key}/specs</code></td><td>项目级规格包列表</td></tr>
+<tr><td>GET</td><td><code>/api/v1/requirements/{req_id}</code></td><td>详情附带 board 字段</td></tr>
+<tr><td>POST</td><td><code>/api/v1/runs/{run_id}/approve</code></td><td>代码评审批准</td></tr>
+<tr><td>POST</td><td><code>/api/v1/runs/{run_id}/reject</code></td><td>代码评审打回</td></tr>
+<tr><td>POST</td><td><code>/api/v1/runs/{run_id}/resume</code></td><td>接管后恢复</td></tr>
+<tr><td>POST</td><td><code>/api/v1/runs/{run_id}/retry</code></td><td>作为新运行重试</td></tr>
+</table>
+<p>既有路由路径与响应字段不删减，新能力只增新字段或新子资源。</p>
+</div>
+</section>
+
+<section id="s7">
+<div class="prose"><h2>7 部署与配置</h2>
+<p>部署形态与 v2.0 相同（PostgreSQL 16 + pgvector、Redis 7 + RQ、FastAPI、Vite 工作台）。v3.0 不新增表与迁移；<code>compose.yaml</code> 项目名为 <code>shipcycle-v3</code>，FastAPI 版本 <code>3.0.0</code>。命令中的路径为 <code>versions/v3-board/reference</code>。</p>
+</div>
+</section>
+
+<section id="s8">
+<div class="prose"><h2>8 测试与交付</h2>
+<table>
+<tr><th>测试场景</th><th>自动化测试</th></tr>
+<tr><td>看板接口、需求详情 board 字段、项目级规格包列表</td><td><code>tests/acceptance/test_board.py</code></td></tr>
+<tr><td>人工接管 handed_off 运行（resume / retry / terminate）</td><td><code>tests/acceptance/test_handoff.py</code></td></tr>
+<tr><td>代码评审批准 / 打回；等待态不再当作终态</td><td><code>tests/acceptance/test_review.py</code></td></tr>
+<tr><td>栏位推导、需求转移、状态语义</td><td><code>tests/unit/test_board.py</code>、<code>test_requirement.py</code>、<code>test_states.py</code></td></tr>
+</table>
+<p>交付物：<code>versions/v3-board/reference/</code>（完整参考实现）、<code>versions/v3-board/design/board/</code>（看板改版原型）、<code>docs/architecture-v3.html</code>（本文）、<code>docs/roadmap.html</code>（版本路线）。</p>
+</div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v3.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 平台演进路线</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --v1:#0e7c74;--v1-soft:#e6f4f2;--v1-line:#8fcfc8;
+  --v2:#6d28d9;--v2-soft:#ede9fe;--v2-line:#a78bfa;
+  --v3:#c2410c;--v3-soft:#fff7ed;--v3-line:#fb923c;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --v1:#3cc7b8;--v1-soft:#0d2e2b;--v2:#a78bfa;--v2-soft:#1e1535;
+  --v3:#fb923c;--v3-soft:#2a1500;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1120px;margin:0 auto;padding:40px 0 72px;display:grid;gap:48px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code{font-family:var(--font-mono);font-size:12.5px;background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+section{display:grid;gap:14px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+/* evolution table */
+.ev-wrap{overflow-x:auto}
+table.ev{border-collapse:collapse;width:100%;font-size:13px;background:var(--surface);min-width:900px}
+table.ev th,table.ev td{border:1px solid var(--line);padding:6px 8px;text-align:center;vertical-align:middle}
+table.ev th{background:var(--zone-mid);font-weight:600;font-size:12px}
+table.ev td:first-child{text-align:left;font-size:13px;padding-left:10px;white-space:nowrap}
+table.ev td:nth-child(2){text-align:left;font-size:12px;color:var(--muted);max-width:160px}
+.ev-new{color:var(--v1);font-weight:700;font-size:16px}
+.ev-ext{color:var(--v3);font-weight:700;font-size:14px}
+.ev-same{color:var(--muted);font-size:13px}
+/* ev-lab: sticky label column */
+table.ev td.ev-lab{position:sticky;left:0;z-index:1;background:var(--surface);font-weight:600;padding:8px 14px 8px 10px;white-space:nowrap;border-right:2px solid var(--line-strong)}
+table.ev tr:nth-child(even) td.ev-lab{background:var(--zone-mid)}
+table.ev td.ev-lab-v2{background:var(--v2-soft)!important;color:var(--v2)}
+table.ev td.ev-lab-v3{background:var(--v3-soft)!important;color:var(--v3)}
+/* ev cell states */
+table.ev td.ev-new{background:#e0f7f0;color:var(--v1);font-size:17px;font-weight:800;text-align:center;padding:8px 4px}
+table.ev td.ev-ext{background:#fef9e7;color:#92400e;font-size:15px;font-weight:700;text-align:center;padding:8px 4px}
+table.ev td.ev-same{background:var(--surface);color:var(--line-strong);font-size:14px;text-align:center;padding:8px 4px;opacity:.6}
+table.ev td.ev-none{background:var(--zone-mid);text-align:center;padding:8px 4px}
+:root[data-theme="dark"] table.ev td.ev-new{background:#0a2e22;color:var(--v1)}
+:root[data-theme="dark"] table.ev td.ev-ext{background:#1f1300;color:#fcd34d}
+:root[data-theme="dark"] table.ev td.ev-same{background:var(--surface);color:var(--line)}
+
+/* version headers color-coded */
+.th-v1{background:var(--v1-soft)!important;color:var(--v1)!important}
+.th-v2{background:var(--v2-soft)!important;color:var(--v2)!important}
+.th-v3{background:var(--v3-soft)!important;color:var(--v3)!important}
+/* layer diagram */
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:14px;height:14px;border-radius:3px;display:inline-block}
+/* version cards grid */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:8px}
+.card h3{font-size:14px;margin:0;line-height:1.3}
+.card ul{margin:0;padding-left:16px;font-size:12.5px;color:var(--muted)}
+.card-layer{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px;margin-top:4px}
+/* stable interfaces */
+.stable-list{display:grid;gap:8px}
+.stable-item{background:var(--zone-mid);border-radius:6px;padding:10px 14px;display:grid;grid-template-columns:auto 1fr;gap:0 12px}
+.stable-badge{font-family:var(--font-mono);font-size:11px;background:var(--v1-soft);color:var(--v1);border:1px solid var(--v1-line);border-radius:3px;padding:1px 6px;white-space:nowrap;align-self:center}
+.stable-desc{font-size:13px;color:var(--muted)}
+/* SVG primitives */
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.t-b{font:600 13px var(--font-ui);fill:var(--ink)}
+.t-s{font:11.5px var(--font-ui);fill:var(--muted)}
+.t-m{font:11px var(--font-mono);fill:var(--muted)}
+#s1 td:first-child,#s1 th:first-child{white-space:nowrap}
+#s1 td:last-child,#s1 th:last-child{white-space:nowrap}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<main class="page">
+<header class="prose">
+<p class="eyebrow">ShipCycle · 版本路线</p>
+<h1>ShipCycle 平台演进路线</h1>
+<p class="lede">每个版本在同一骨架上增量扩展，不推翻已有接口契约。版本以功能命名，对应 git tag 与 <code>versions/</code> 下的独立目录。</p>
+</header>
+
+<section id="s1">
+<div class="prose"><h2>1 版本总览</h2></div>
+<div class="table-wrap"><table>
+<tr><th>版本</th><th>主题</th><th>新增能力</th><th>落点</th><th>状态</th></tr>
+<tr><td>v1.0</td><td>框架搭建</td><td>项目 / 需求 / 运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理、DeepSeek API 路线</td><td>全部四层的最小版本</td><td>已完成</td></tr>
+<tr><td>v2.0</td><td>知识库与规格工作流</td><td>知识切分与向量检索、引用与知识缺口、检索评估、规格包版本与确认、分析 → 设计 → 评审顺序工作流、<code>rag_query</code></td><td>API + Worker + PostgreSQL（启用 pgvector）</td><td>已完成</td></tr>
+<tr><td>v3.0</td><td>需求看板</td><td>需求看板与栏位推导、工作台外壳、交付生命周期状态机（等待人工不再是终态）、代码评审批准 / 打回、人工接管</td><td>API + 前端 + 状态机</td><td>已完成</td></tr>
+<tr><td>后续版本</td><td>规划中</td><td>—</td><td>—</td><td>规划中</td></tr>
+</table></div>
+</section>
+
+<section id="s2">
+<div class="prose"><h2>2 各版本交付物速览</h2>
+<p>每个版本的主题与交付物要点，落点标明改动集中在哪一层。</p></div>
+<div class="cards">
+<div class="card"><span class="wk" style="background:var(--brand-soft);color:var(--brand-ink)">v1.0 · 框架搭建</span>
+<h3>Agent Harness 与领域骨架</h3>
+<ul><li>项目、需求、运行、会话与成员校验</li><li>最小 Harness：4 个工具与停止条件</li><li>交付循环：执行 → 验证 → 反馈 → 限次修复</li><li>研发助理与 DeepSeek API 路线</li></ul>
+<p class="ly">落点：全部四层的最小版本</p></div>
+<div class="card"><span class="wk" style="background:var(--v2-soft);color:var(--v2)">v2.0 · 知识库与规格工作流</span>
+<h3>规范驱动与检索增强</h3>
+<ul><li>知识切分、向量化、权限过滤检索、引用与缺口</li><li>固定问题集评估与基线</li><li>分析 → 设计 → 评审顺序工作流与门禁</li><li>规格包版本、确认锁定与 <code>rag_query</code></li></ul>
+<p class="ly">落点：API + Worker + PostgreSQL</p></div>
+<div class="card"><span class="wk" style="background:var(--v3-soft);color:var(--v3)">v3.0 · 需求看板</span>
+<h3>交付可视化与人工出口</h3>
+<ul><li>需求看板：四栏、信号条、下一步提示</li><li>工作台外壳与页内二级列表</li><li>等待人工不再当作终态，澄清 / 规格 / 代码评审各有出口</li><li>人工接管：resume / retry / terminate</li></ul>
+<p class="ly">落点：API + 前端 + 状态机</p></div>
+</div>
+</section>
+
+<section id="s3">
+<div class="prose"><h2>3 版本主线路线图</h2>
+<p>v1.0 → v2.0 → v3.0 沿同一条交付主路径递进，每个版本的产物直接进入下一个版本，不推翻已有接口。</p></div>
+<div style="overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:24px 20px">
+<svg viewBox="0 0 900 140" style="min-width:620px;width:100%;height:auto;display:block" role="img" aria-label="版本演进主线路线图">
+<defs>
+<marker id="ra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--brand)"/>
+</marker>
+</defs>
+<line x1="40" y1="70" x2="860" y2="70" stroke="var(--brand)" stroke-width="2" marker-end="url(#ra)"/>
+<circle cx="160" cy="70" r="10" fill="var(--brand)"/>
+<circle cx="430" cy="70" r="10" fill="var(--brand)"/>
+<circle cx="700" cy="70" r="10" fill="var(--brand)"/>
+<text x="160" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v1.0</text>
+<text x="160" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">框架搭建</text>
+<text x="430" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v2.0</text>
+<text x="430" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">知识库与规格工作流</text>
+<text x="700" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v3.0</text>
+<text x="700" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">需求看板</text>
+<text x="850" y="46" text-anchor="end" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">后续版本规划中</text>
+<text x="450" y="22" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--brand-ink)" font-weight="600">需求登记 → 规格确认 → 受控代码变更</text>
+</svg>
+</div>
+
+<div class="prose"><h2>4 接口稳定性承诺</h2>
+<p>以下接口从 v1.0 起保持不变，后续版本只在其上扩展，不需要随版本迁移。每条承诺附接口契约细节与稳定原因。</p></div>
+<div class="stable-list">
+<div class="stable-item">
+  <div>
+    <span class="stable-badge">API 路由</span>
+  </div>
+  <div>
+    <strong style="font-size:13.5px"><code>/api/v1</code> 路由前缀与响应结构</strong>
+    <div style="margin-top:6px;font-size:12.5px;color:var(--muted)">项目、需求、运行、会话四组路由的路径和响应字段不变。新功能以新子资源挂载（如 <code>/api/v1/knowledge/</code>），不改已有路由。统一错误结构 <code>{"error":{"code":"...","message":"..."}}</code> 固定不变。</div>
+    <div style="margin-top:8px;overflow-x:auto"><table style="font-size:12px;min-width:500px">
+      <tr><th>端点</th><th>自</th><th>稳定保证</th></tr>
+      <tr><td><code>GET /api/v1/projects</code></td><td>v1.0</td><td>响应字段 id/key/name/members/runs 不删减</td></tr>
+      <tr><td><code>POST /api/v1/runs</code></td><td>v1.0</td><td>请求字段 project_key/kind/input 不改；返回 mode 与 run（含 id / number）</td></tr>
+      <tr><td><code>GET /api/v1/runs/{id}/events</code> SSE</td><td>v1.0</td><td>事件格式 <code>data: {...}</code>，run.state_changed 事件结构固定</td></tr>
+      <tr><td><code>POST /api/v1/sessions/{id}/messages</code></td><td>v1.0</td><td>请求 content 字段不变；返回 mode/run 结构固定</td></tr>
+    </table></div>
+  </div>
+</div>
+<div class="stable-item">
+  <div>
+    <span class="stable-badge">状态机</span>
+  </div>
+  <div>
+    <strong style="font-size:13.5px">Run 状态枚举与转移语义</strong>
+    <div style="margin-top:6px;font-size:12.5px;color:var(--muted)">10 个状态取值固定：<code>ready / executing / verifying / feedback / repairing / awaiting_review / handed_off / succeeded / failed / cancelled</code>。其中进行中 5 个、等待人工 2 个（<code>awaiting_review</code> / <code>handed_off</code>，不是终态）、真正终态 3 个。进行中或等待人工的运行都可以取消（<code>cancelled</code>）；只有进行中的运行才能标为失败（<code>failed</code>）。</div>
+    <div style="margin-top:8px;overflow-x:auto"><table style="font-size:12px;min-width:500px">
+      <tr><th>状态值</th><th>含义</th><th>终态</th></tr>
+      <tr><td><code>ready</code></td><td>已入队等待执行</td><td></td></tr>
+      <tr><td><code>executing</code></td><td>Runner 正在跑工具循环</td><td></td></tr>
+      <tr><td><code>verifying</code></td><td>三关验证进行中</td><td></td></tr>
+      <tr><td><code>feedback</code> / <code>repairing</code></td><td>等待修复 / 修复中</td><td></td></tr>
+      <tr><td><code>awaiting_review</code> / <code>handed_off</code></td><td>等待人工：评审 / 确认 / 批准，或已转人工待接管</td><td></td></tr>
+      <tr><td><code>succeeded</code> / <code>failed</code> / <code>cancelled</code></td><td>终态</td><td>✓</td></tr>
+    </table></div>
+  </div>
+</div>
+<div class="stable-item">
+  <div>
+    <span class="stable-badge">trace_id</span>
+  </div>
+  <div>
+    <strong style="font-size:13.5px"><code>trace_id</code> 格式与关联规则</strong>
+    <div style="margin-top:6px;font-size:12.5px;color:var(--muted)">每个 Run 生成一个 32 位十六进制 <code>trace_id</code>（如 <code>9329d0b4dd1485b6ecddcad437ca47c1</code>）。model_calls、tool_calls、events 表全部挂 <code>run_id</code> + <code>trace_id</code> 双外键。后续接入 OpenTelemetry 时直接沿用此 ID 作为 W3C Trace ID，不需要迁移任何数据。</div>
+  </div>
+</div>
+<div class="stable-item">
+  <div>
+    <span class="stable-badge">ToolSpec</span>
+  </div>
+  <div>
+    <strong style="font-size:13.5px"><code>ToolSpec</code> 协议（Harness 工具接口）</strong>
+    <div style="margin-top:6px;font-size:12.5px;color:var(--muted)">每个工具暴露两个固定成员：<code>schema() → OpenAI function schema</code> 和 <code>handler(workspace, args) → str</code>。新增工具只需实现这两个成员并注入 make_code_tools()。后续的策略层在 pre_tool hook 上加白名单，不改 ToolSpec 本身。</div>
+    <div style="margin-top:8px"><code style="display:block;padding:8px;background:var(--zone-mid);border-radius:4px;font-size:12px">ToolSpec(name, description, parameters, handler)<br>  .schema() → {"type":"function","function":{...}}<br>  .handler(workspace: Workspace, args: dict) → str</code></div>
+  </div>
+</div>
+<div class="stable-item">
+  <div>
+    <span class="stable-badge">Runner</span>
+  </div>
+  <div>
+    <strong style="font-size:13.5px">Runner 执行器接口</strong>
+    <div style="margin-top:6px;font-size:12.5px;color:var(--muted)">平台层（executor.py）只依赖 <code>run_harness(provider, messages, tools, ws, limits) → HarnessResult</code> 这一签名。后续的新执行器实现同一签名即可插入，调用方不感知底层差异。HarnessResult 固定字段：<code>stop / rounds / final_content / prompt_tokens / completion_tokens</code>。</div>
+    <div style="margin-top:8px"><code style="display:block;padding:8px;background:var(--zone-mid);border-radius:4px;font-size:12px">HarnessResult(stop: str, rounds: int,<br>  final_content: str|None,<br>  prompt_tokens: int|None,<br>  completion_tokens: int|None)</code></div>
+  </div>
+</div>
+</div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.full.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>
+
+

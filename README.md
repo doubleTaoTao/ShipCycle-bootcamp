@@ -5,6 +5,7 @@
 - **研发助理**：聊天式工作入口，通过工具调用登记需求、澄清需求、发起运行、检索知识库（`rag_query`）。
 - **知识库与规格工作流**：规范、数据字典、故障复盘按标题结构切分后向量化；检索按项目与角色过滤，命中带原文引用，资料不足时明确返回知识缺口；分析 → 设计 → 评审三步工作流生成版本化规格包，maintainer 确认后锁定。
 - **交付循环（Cycle）**：执行 → 验证 → 反馈 → 限次修复；超出边界或修复用尽时转人工，AI 不能自行合并或发布。
+- **需求看板**：按「该谁动手」组织需求，栏位由规则推导，等待人工都有明确出口（澄清采纳、规格确认、代码批准 / 打回、人工接管）。
 - **统一运行记录**：聊天、澄清、代码任务、规格工作流都是一次运行（Run），模型调用、工具调用和事件都挂在 `run_id` 与 `trace_id` 上。
 - **可替换**：模型经 Provider Adapter 接入（当前为 DeepSeek），向量经 Embedding Provider 接入（离线 FakeEmbedding / OpenAI 兼容接口），执行器经 Runner 接口接入。
 
@@ -16,8 +17,9 @@
 |---|---|---|---|
 | `v1.0` | [versions/v1-framework](versions/v1-framework/README.md) | 框架搭建 | 项目/需求/运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理 |
 | `v2.0` | [versions/v2-knowledge](versions/v2-knowledge/README.md) | 知识库与规格工作流 | 知识库与检索评估、顺序规格工作流、规格包版本与确认、`rag_query` |
+| `v3.0` | [versions/v3-board](versions/v3-board/README.md) | 需求看板 | 需求看板、工作台外壳、交付生命周期状态机、人工接管 |
 
-查看某个版本：`git checkout v1.0` 或 `git checkout v2.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
+查看某个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 
 ## 架构
 
@@ -43,26 +45,36 @@ flowchart LR
   worker -->|write_file · ruff · pytest| ws
 ```
 
-运行状态（v2）：
+运行状态：
 
 ```mermaid
 stateDiagram-v2
   [*] --> ready
   ready --> executing
   executing --> verifying: Harness 工具循环停止
-  verifying --> awaiting_review: 代码三关全部通过
-  verifying --> succeeded: 澄清 / 规格 / 对话完成
+  verifying --> awaiting_review: 澄清 / 规格 / 代码机器通过，等待人工
+  verifying --> succeeded: 对话完成
   verifying --> feedback: 有关卡失败
+  verifying --> executing: 规格步骤重试 / 设计修订
   feedback --> repairing: 修复次数未达上限
   repairing --> executing: 带反馈重新执行
   feedback --> handed_off: 修复用尽 / 越界 / 高风险
   verifying --> handed_off: 改动触及受保护路径
-  verifying --> executing: 规格步骤重试 / 设计修订
-  awaiting_review --> [*]
+  ready --> handed_off: 人工转交
+  executing --> handed_off: 人工转交
+  awaiting_review --> handed_off: 打回且无修复预算
+  awaiting_review --> succeeded: 采纳 / 确认 / 批准
+  awaiting_review --> repairing: 代码评审打回且仍有预算
   handed_off --> ready: 人工接管后恢复
+  handed_off --> cancelled: 终止
+  ready --> cancelled: 取消
+  executing --> cancelled: 取消
+  succeeded --> [*]
+  failed --> [*]
+  cancelled --> [*]
 ```
 
-完整架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)、[docs/architecture-v2.html](docs/architecture-v2.html)，工作台视觉与交互规则见 [docs/ui-spec.md](docs/ui-spec.md)。
+完整架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)、[docs/architecture-v2.html](docs/architecture-v2.html)、[docs/architecture-v3.html](docs/architecture-v3.html)，版本路线见 [docs/roadmap.html](docs/roadmap.html)，工作台视觉与交互规则见 [docs/ui-spec.md](docs/ui-spec.md)。
 
 ## 目录
 
@@ -71,6 +83,8 @@ shipcycle-bootcamp/
 ├── docs/
 │   ├── architecture-v1.html     v1 技术架构（分层、组件、时序、部署）
 │   ├── architecture-v2.html     v2 知识服务与规格工作流
+│   ├── architecture-v3.html     v3 需求看板与交付生命周期状态机
+│   ├── roadmap.html             版本路线与接口稳定性
 │   └── ui-spec.md               工作台 UI 规范（令牌、组件、页面规则、禁止项）
 ├── shared/
 │   ├── sample-repo/             示例业务仓库：北辰云商退款模块
@@ -80,9 +94,13 @@ shipcycle-bootcamp/
     │   ├── README.md
     │   ├── design/              可点击 HTML 原型
     │   └── reference/           完整参考实现
-    └── v2-knowledge/            v2.0 · 知识库与规格工作流
+    ├── v2-knowledge/            v2.0 · 知识库与规格工作流
+    │   ├── README.md
+    │   ├── design/
+    │   └── reference/
+    └── v3-board/                v3.0 · 需求看板
         ├── README.md
-        ├── design/
+        ├── design/board/        看板改版原型
         └── reference/
 ```
 
