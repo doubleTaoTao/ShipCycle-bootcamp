@@ -2,7 +2,8 @@
 
 企业级 AI 研发效能平台。平台把需求、规格、AI 运行、模型调用、工具调用、验证结果和审批放进同一套记录，让 AI 产出的每一处改动都能追溯到需求、输入、证据和责任人。
 
-- **研发助理**：聊天式工作入口，通过工具调用登记需求、澄清需求、发起运行。
+- **研发助理**：聊天式工作入口，通过工具调用登记需求、澄清需求、发起运行、检索知识库（`rag_query`）。
+- **知识库与规格工作流**：规范、数据字典、故障复盘按标题结构切分后向量化；检索按项目与角色过滤，命中带原文引用，资料不足时明确返回知识缺口；分析 → 设计 → 评审三步工作流生成版本化规格包，maintainer 确认后锁定。
 - **交付循环（Cycle）**：执行 → 验证 → 反馈 → 限次修复；超出边界或修复用尽时转人工，AI 不能自行合并或发布。
 - **统一运行记录**：聊天、澄清、代码任务、规格工作流都是一次运行（Run），模型调用、工具调用和事件都挂在 `run_id` 与 `trace_id` 上。
 - **可替换**：模型经 Provider Adapter 接入（当前为 DeepSeek），向量经 Embedding Provider 接入（离线 FakeEmbedding / OpenAI 兼容接口），执行器经 Runner 接口接入。
@@ -14,8 +15,9 @@
 | tag | 目录 | 主题 | 新增能力 |
 |---|---|---|---|
 | `v1.0` | [versions/v1-framework](versions/v1-framework/README.md) | 框架搭建 | 项目/需求/运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理 |
+| `v2.0` | [versions/v2-knowledge](versions/v2-knowledge/README.md) | 知识库与规格工作流 | 知识库与检索评估、顺序规格工作流、规格包版本与确认、`rag_query` |
 
-查看这个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。版本的 README 写有运行方式、测试与目录导览。
+查看某个版本：`git checkout v1.0` 或 `git checkout v2.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 
 ## 架构
 
@@ -41,24 +43,26 @@ flowchart LR
   worker -->|write_file · ruff · pytest| ws
 ```
 
-两层循环：
+运行状态（v2）：
 
 ```mermaid
 stateDiagram-v2
   [*] --> ready
   ready --> executing
   executing --> verifying: Harness 工具循环停止
-  verifying --> awaiting_review: 三关全部通过
+  verifying --> awaiting_review: 代码三关全部通过
+  verifying --> succeeded: 澄清 / 规格 / 对话完成
   verifying --> feedback: 有关卡失败
   feedback --> repairing: 修复次数未达上限
   repairing --> executing: 带反馈重新执行
   feedback --> handed_off: 修复用尽 / 越界 / 高风险
   verifying --> handed_off: 改动触及受保护路径
-  handed_off --> ready: 人工接管后恢复
+  verifying --> executing: 规格步骤重试 / 设计修订
   awaiting_review --> [*]
+  handed_off --> ready: 人工接管后恢复
 ```
 
-架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)。
+完整架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)、[docs/architecture-v2.html](docs/architecture-v2.html)，工作台视觉与交互规则见 [docs/ui-spec.md](docs/ui-spec.md)。
 
 ## 目录
 
@@ -66,13 +70,20 @@ stateDiagram-v2
 shipcycle-bootcamp/
 ├── docs/
 │   ├── architecture-v1.html     v1 技术架构（分层、组件、时序、部署）
+│   ├── architecture-v2.html     v2 知识服务与规格工作流
+│   └── ui-spec.md               工作台 UI 规范（令牌、组件、页面规则、禁止项）
 ├── shared/
-│   └── sample-repo/             示例业务仓库：北辰云商退款模块
+│   ├── sample-repo/             示例业务仓库：北辰云商退款模块
+│   └── knowledge/               知识库语料：PAY / MALL / LOG 文档与评估问题集
 └── versions/
-    └── v1-framework/            v1.0 · 框架搭建
+    ├── v1-framework/            v1.0 · 框架搭建
+    │   ├── README.md
+    │   ├── design/              可点击 HTML 原型
+    │   └── reference/           完整参考实现
+    └── v2-knowledge/            v2.0 · 知识库与规格工作流
         ├── README.md
-        ├── design/              可点击 HTML 原型
-        └── reference/           完整参考实现
+        ├── design/
+        └── reference/
 ```
 
 ## 技术栈
@@ -83,5 +94,6 @@ shipcycle-bootcamp/
 | 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic |
 | 数据 | PostgreSQL 16（pgvector 镜像）· Redis 7 + RQ · SQLite（离线测试） |
 | 模型 | DeepSeek（OpenAI 兼容协议）；FakeProvider 仅用于离线测试 |
+| 向量 | FakeEmbedding（离线确定性哈希，1024 维）/ OpenAI 兼容 embeddings 接口（如 SiliconFlow BAAI/bge-m3） |
 | 质量 | ruff · pytest |
 | 部署 | Docker Compose |

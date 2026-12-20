@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+.note{border-left:3px solid var(--brand);background:var(--brand-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:14px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ln-ret{stroke:var(--line-strong);stroke-width:1.2;fill:none;stroke-dasharray:4 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.life{stroke:var(--line);stroke-dasharray:3 5}
+.act{fill:var(--brand-soft);stroke:var(--brand)}
+.act-n{fill:var(--zone-mid);stroke:var(--line-strong)}
+.frag{fill:none;stroke:var(--line-strong)}
+.frag-tab{fill:var(--zone-mid);stroke:var(--line-strong)}
+.t-frag{font:600 11px var(--font-mono);fill:var(--muted)}
+.t-guard{font:11.5px var(--font-mono);fill:var(--muted)}
+.num-c{fill:var(--brand)}
+.num-t{font:600 10.5px var(--font-ui);fill:var(--surface)}
+.note-svg{fill:var(--zone-low);stroke:var(--zone-low-line)}
+.halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+/* side nav */
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 目标与术语</a>
+  <a href="#s2">2 分层架构</a>
+  <a href="#s3">3 新增模块·功能·组件</a>
+  <a href="#s4">4 关键设计</a>
+  <a href="#s5">5 关键时序</a>
+  <a href="#s6">6 接口一览</a>
+  <a href="#s7">7 部署与配置</a>
+  <a href="#s8">8 测试与交付</a>
+</nav>
+<main class="page">
+
+<!-- intro -->
+<header class="prose">
+<p class="eyebrow">ShipCycle · v2.0 · 知识库与规格工作流</p>
+<h1>ShipCycle 技术架构 · v2.0</h1>
+<p class="lede">v2.0 在 v1.0 的骨架上加入企业 RAG、规格包与顺序工作流：企业规范按权限进入上下文并带原文引用，需求经「分析 → 设计 → 评审」三步生成规格包，人工确认后锁定版本。本文描述 v2.0 的新增模块、新增功能、新增组件，以及它们如何接在分层、状态机、数据表和接口契约上。</p>
+</header>
+
+<!-- s1 -->
+<section class="prose" id="s1">
+<h2>1 目标与术语</h2>
+<h3>1.1 v2 要解决的问题</h3>
+<ol>
+<li><b>AI 不知道企业内部规范。</b>模型的训练数据里没有北辰云商的接口命名、分页约定、错误码体系、数据库字段口径和编码规范。v2 把这些资料导入知识库，按项目与角色过滤后检索，并把命中的原文片段以编号引用注入上下文。</li>
+<li><b>资料不足时不能编造。</b>检索不到足够相关的片段时返回「知识缺口」，工作流在该步骤暂停并转人工，等补充资料后从断点恢复。</li>
+<li><b>多步生成缺少边界。</b>分析、设计、评审之间如果直接串起来，前一步的错误会级联放大。v2 把三步做成顺序工作流：每步有输出契约和门禁，失败带反馈重试，评审阻断退回设计修订，超出次数转人工。</li>
+<li><b>规格要可确认、可追溯。</b>规格包（接口契约、验收标准、任务）有版本，草稿由 maintainer 及以上确认后锁定；确认后的版本不可改，后续版本从已确认规格创建分支和变更。</li>
+</ol>
+<h3>1.2 设计目标</h3>
+<ol>
+<li><b>复用 v1 的运行记录。</b>工作流是一种新的 Run（<code>kind="workflow"</code>），模型调用、事件、trace_id 沿用 v1 的表和接口，不另起一套记录。</li>
+<li><b>过滤发生在检索层。</b>文档归属项目并带 <code>min_role</code>；检索查询里同时约束项目、<code>status=active</code> 和调用者角色，而不是取回后再筛。</li>
+<li><b>证据可复现、引用可定位。</b>工作流每步用固定查询模板检索证据，输出必须带 <code>citations</code>，门禁校验引用编号；每条引用都能定位到文档版本、标题路径和行号。</li>
+<li><b>离线测试不依赖 Key。</b>FakeEmbedding 提供确定性的离线向量；真实检索走 OpenAI 兼容 embeddings 适配器，二者实现同一个协议。</li>
+<li><b>AI 不能自己确认规格。</b>规格包草稿只能由 maintainer 及以上人工确认；确认动作不改写内容，只锁定版本。</li>
+</ol>
+<h3>1.3 新增术语</h3>
+<div class="table-wrap"><table>
+<tr><th>术语</th><th>含义</th></tr>
+<tr><td>知识文档 KnowledgeDocument</td><td>归属项目的一份规范资料，带 <code>slug</code>、<code>doc_type</code>、<code>version</code>、<code>status</code>、<code>min_role</code> 等元数据。只有 <code>active</code> 文档参与检索</td></tr>
+<tr><td>片段 Chunk</td><td>文档按标题路径切分后的最小检索单元，记录 <code>heading_path</code>、正文与 <code>line_start/line_end</code></td></tr>
+<tr><td>引用 Citation</td><td>一条原文定位：文档、版本、标题路径、行号、片段正文、相似度分数；工作流内用 <code>ref</code> 编号</td></tr>
+<tr><td>知识缺口 Gap</td><td>检索没有找到足够相关的资料（没有可见文档，或最高分低于阈值）；响应带 <code>gap</code> 与 <code>gap_reason</code></td></tr>
+<tr><td>评估样例 Eval</td><td>固定问题集：问题、期望证据（<code>gold</code>）、期望缺口、禁止出现的文档、按身份检索的越权用例</td></tr>
+<tr><td>顺序工作流 Workflow</td><td>分析 → 设计 → 评审三步的顺序运行，Run 的新 <code>kind</code>，编号沿用项目运行序号</td></tr>
+<tr><td>步骤 Step</td><td>工作流中的一步，记录状态、尝试次数、查询、证据、输出与门禁</td></tr>
+<tr><td>门禁 Gate</td><td>对一步输出的校验：输出契约（Pydantic）、引用编号合法性、评审结论一致性</td></tr>
+<tr><td>规格包 SpecPackage</td><td>规格产物：用户故事、验收标准、接口契约、任务、评审结论、待确认问题与引用；带版本号，确认后锁定</td></tr>
+<tr><td>rag_query</td><td>研发助理的只读知识检索工具，调用记入 <code>tool_calls</code></td></tr>
+</table></div>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose"><h2>2 分层架构（v2 增量）</h2>
+<p>v2 的新增部分落在三个地方：<b>API 控制面</b>新增知识文档、检索、评估、规格包与确认路由；<b>执行层</b>新增顺序工作流引擎和知识服务；<b>PostgreSQL</b> 启用 pgvector 并新增 6 张表。外部多了一个 Embedding 服务（离线用 FakeEmbedding，真实模式走 OpenAI 兼容接口）。v1 的交付循环、Harness、Provider 适配器、隔离工作区保持不变；研发助理的工具集新增一个只读的 <code>rag_query</code>。</p>
+<h3>2.1 分层架构图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 430" role="img" aria-label="v2 分层架构">
+<defs>
+<marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-hi" x="20" y="20" width="700" height="400" rx="4"/>
+<text class="t-zone" x="36" y="40">平台 · 可信区</text>
+<rect class="box" x="40" y="52" width="660" height="58" rx="2"/>
+<text class="t-b" x="370" y="77" text-anchor="middle">前端工作台 · React + TS</text>
+<text class="t-s" x="370" y="97" text-anchor="middle">研发助理 · 需求 · 规格包 · 知识库 · 运行</text>
+<rect class="box-new" x="40" y="140" width="260" height="118" rx="2"/>
+<text class="t-b on-new" x="170" y="166" text-anchor="middle">API 控制面 · FastAPI</text>
+<text class="t-s on-new" x="170" y="190" text-anchor="middle">v1：项目 / 需求 / 运行 / 会话</text>
+<text class="t-s on-new" x="170" y="210" text-anchor="middle">v2：知识 · 检索 · 评估 · 规格包</text>
+<text class="t-s on-new" x="170" y="230" text-anchor="middle">成员 + 文档角色过滤 · SSE</text>
+<rect class="box" x="320" y="140" width="100" height="118" rx="2"/>
+<text class="t-b" x="370" y="190" text-anchor="middle">Redis</text>
+<text class="t-s" x="370" y="212" text-anchor="middle">RQ 队列</text>
+<rect class="box-new" x="440" y="140" width="260" height="118" rx="2"/>
+<text class="t-b on-new" x="570" y="164" text-anchor="middle">执行层 · RQ Worker</text>
+<text class="t-s on-new" x="570" y="188" text-anchor="middle">v1：交付循环 · Harness · Provider</text>
+<text class="t-s on-new" x="570" y="208" text-anchor="middle">v2：顺序工作流引擎（门禁 · 重试 · 修订）</text>
+<text class="t-s on-new" x="570" y="228" text-anchor="middle">v2：知识服务（切分 · 向量 · 检索）</text>
+<rect class="box" x="40" y="292" width="660" height="100" rx="2"/>
+<text class="t-b" x="370" y="320" text-anchor="middle">PostgreSQL 16 · pgvector（v2 启用）</text>
+<text class="t-s" x="370" y="344" text-anchor="middle">v1 表不变 · 记录挂 run_id + trace_id</text>
+<text class="t-s" x="370" y="366" text-anchor="middle">v2 新表：knowledge_* · workflow_* · spec_packages · eval_runs</text>
+<path class="ln" d="M170 110 V136" marker-end="url(#ah1)"/>
+<path class="ln" d="M300 199 H316" marker-end="url(#ah1)"/>
+<path class="ln" d="M420 199 H436" marker-end="url(#ah1)"/>
+<path class="ln" d="M170 258 V288" marker-end="url(#ah1)"/>
+<path class="ln" d="M570 258 V288" marker-end="url(#ah1)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="150" rx="4"/>
+<text class="t-zone" x="756" y="40">外部 · 模型与向量服务</text>
+<rect class="box" x="760" y="52" width="200" height="46" rx="2"/>
+<text class="t-b" x="860" y="72" text-anchor="middle">DeepSeek API</text>
+<text class="t-s" x="860" y="90" text-anchor="middle">对话模型</text>
+<rect class="box-new" x="760" y="110" width="200" height="50" rx="2"/>
+<text class="t-b on-new" x="860" y="132" text-anchor="middle">Embedding 服务（v2）</text>
+<text class="t-s on-new" x="860" y="149" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<rect class="zone-low" x="740" y="190" width="240" height="230" rx="4"/>
+<text class="t-zone t-warn" x="756" y="210">隔离工作区 · 不可信</text>
+<rect class="box" x="760" y="225" width="200" height="170" rx="2"/>
+<text class="t-b" x="860" y="258" text-anchor="middle">run-xxxx/</text>
+<text class="t-s" x="860" y="288" text-anchor="middle">示例仓库副本</text>
+<text class="t-s" x="860" y="310" text-anchor="middle">命令白名单 + 超时</text>
+<text class="t-s" x="860" y="332" text-anchor="middle">ruff · pytest</text>
+<text class="t-s" x="860" y="354" text-anchor="middle">无 DB 凭据 / 无模型 Key</text>
+<path class="ln-brand" d="M700 175 H722 V75 H756" marker-end="url(#ahb1)"/>
+<path class="ln-brand" d="M700 210 H730 V135 H756" marker-end="url(#ahb1)"/>
+<path class="ln-warm" d="M700 250 H756" marker-end="url(#ahw1)"/>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v2 新增或扩展</span><span><i class="sw sw--hi"></i>可信区</span><span><i class="sw sw--low"></i>不可信区</span><span>青色：模型 / 向量调用 · 橙色虚线：工作区内执行</span></div>
+<figcaption>图 1 v2 分层架构。浅绿色半透明块是 v2 新增或扩展的部分：API 增加知识 / 规格路由，Worker 增加顺序工作流引擎与知识服务，PostgreSQL 启用 pgvector，外部新增 Embedding 服务。</figcaption></figure>
+</section>
+
+<!-- s3 -->
+<section class="prose" id="s3">
+<h2>3 v2 新增模块、新增功能与新增组件</h2>
+
+<h3>3.1 新增模块</h3>
+<div class="table-wrap"><table>
+<tr><th>模块</th><th>职责</th><th>关键实现</th><th>目录</th></tr>
+<tr><td>知识服务</td><td>文档入库、切分、向量化、检索、评估</td><td><span class="tag">v2</span> <code>chunk_markdown</code> · <code>EmbeddingProvider</code> · <code>search_knowledge</code> · <code>run_eval</code></td><td><code>shipcycle/knowledge/</code></td></tr>
+<tr><td>知识路由</td><td>文档增删改查、检索、评估与历史</td><td><span class="tag">v2</span> 统一错误结构；成员校验 + 文档 <code>min_role</code>；更新正文重建片段</td><td><code>api/routers/knowledge.py</code></td></tr>
+<tr><td>规格门禁</td><td>三步输出契约与校验</td><td><span class="tag">v2</span> <code>AnalyzeOutput</code> / <code>DesignOutput</code> / <code>ReviewOutput</code>；引用编号校验；评审阻断判定；字段级错误不抛异常</td><td><code>domain/spec.py</code></td></tr>
+<tr><td>顺序工作流引擎</td><td>分析 → 设计 → 评审的执行、重试、修订、缺口与规格包组装</td><td><span class="tag">v2</span> <code>execute_workflow</code>；复用 <code>Run</code>（<code>kind="workflow"</code>）+ 新增 <code>workflow_steps</code> / <code>workflow_step_attempts</code>；状态机只加 <code>verifying → executing</code> 一条出边</td><td><code>engine/workflow.py</code></td></tr>
+<tr><td>规格包管理</td><td>版本号、确认锁定、旧版本作废</td><td><span class="tag">v2</span> <code>spec_packages</code>；<code>confirm</code> 需 maintainer+；<code>content_hash</code> 不可变；确认后需求 <code>status=active</code></td><td><code>api/routers/specs.py</code></td></tr>
+<tr><td>rag_query 工具</td><td>研发助理的只读知识检索</td><td><span class="tag">v2</span> 注册进 <code>_chat_tools</code>；按会话项目与发起人角色检索；调用记入 <code>tool_calls</code></td><td><code>engine/assistant.py</code></td></tr>
+<tr><td>新增数据表</td><td>文档、片段、步骤、尝试、规格包、评估运行</td><td><span class="tag">v2</span> 迁移 <code>002_knowledge_spec.py</code>；PostgreSQL 上 <code>CREATE EXTENSION vector</code>；<code>EmbeddingVector</code> 列类型双方言</td><td><code>store/tables_knowledge.py</code> <code>store/tables_specs.py</code></td></tr>
+<tr><td>新前端页面</td><td>知识库、规格列表与详情、需求规格区、运行步骤视图、产物抽屉</td><td><span class="tag">v2</span> 沿用 v1 卡片式侧栏、状态胶囊、自绘下拉 / 确认框；明暗主题；引用可跳回原文片段</td><td><code>web/src/pages/</code></td></tr>
+<tr><td>语料</td><td>北辰云商四类规范资料与评估问题集</td><td><span class="tag">v2</span> <code>shared/knowledge/</code> 下按项目分目录，Markdown + front matter；seed 幂等导入，内容变化自动重建</td><td><code>shared/knowledge/</code></td></tr>
+</table></div>
+
+<h3>3.2 新增功能</h3>
+<div class="table-wrap"><table>
+<tr><th>功能</th><th>用户 / 调用方可见行为</th><th>入口接口</th><th>对应测试</th></tr>
+<tr><td>文档管理</td><td>上传、更新、下线、删除规范文档；看到元数据与按标题路径切分的片段</td><td><code>GET/POST /projects/{key}/knowledge/documents</code>、<code>GET/PUT/PATCH/DELETE /knowledge/documents/{id}</code></td><td>上传后片段带标题路径与行号</td></tr>
+<tr><td>带引用的检索</td><td>输入问题得到片段正文、相似度分数、文档标题与版本、标题路径、行号范围；可跳到原文对应片段</td><td><code>POST /projects/{key}/knowledge/search</code></td><td>引用能定位到原文</td></tr>
+<tr><td>知识缺口</td><td>资料不足时明确返回缺口与原因，不编造</td><td>检索响应 <code>gap</code> / <code>gap_reason</code>；工作流步骤 <code>status=gap</code></td><td>资料不足时标记缺口</td></tr>
+<tr><td>权限过滤</td><td>只返回本项目、<code>active</code>、且调用者角色 ≥ 文档 <code>min_role</code> 的文档；非成员 403</td><td>检索查询层 JOIN 成员表；列表同样过滤</td><td>检索结果不包含无权访问的文档</td></tr>
+<tr><td>检索评估</td><td>固定问题集一键评估：命中率、召回率、完全命中、缺口判对率、越权泄漏数；结果留档可查</td><td><code>POST /projects/{key}/knowledge/eval</code>、<code>GET .../eval-runs</code></td><td><code>leak_count=0</code>、基线达标</td></tr>
+<tr><td>发起规格工作流</td><td>在需求详情发起；运行列表出现 <code>workflow</code> 运行，SSE 推送步骤状态</td><td><code>POST /requirements/{req_id}/spec-workflow</code></td><td>同一需求完成分析 → 设计 → 评审</td></tr>
+<tr><td>步骤追溯</td><td>查看每步状态、尝试、查询、证据引用、结构化输出与门禁错误</td><td><code>GET /runs/{run_id}/steps</code>；运行详情页步骤视图</td><td>每步输入、输出、证据、状态齐全</td></tr>
+<tr><td>规格包与确认</td><td>查看规格包草稿；maintainer 确认后锁定版本，旧版本作废，需求变为进行中</td><td><code>GET /requirements/{req_id}/specs</code>、<code>GET /specs/{id}</code>、<code>POST /specs/{id}/confirm</code></td><td>规格经人工确认后进入下一版本</td></tr>
+<tr><td>助理检索工具</td><td>对话中问规范时助理调用 <code>rag_query</code>，回答用 <code>[n]</code> 标注引用；缺口时说明暂无相关资料</td><td>研发助理会话（Harness 工具循环）</td><td>工具调用落库、引用可查</td></tr>
+<tr><td>v1 遗留交互</td><td>运行详情可打开产物抽屉；操作轻提示 toast；二级侧栏可手动折叠</td><td>前端 <code>Shell</code> 插槽、<code>ui.tsx</code></td><td>明暗主题与键盘可达</td></tr>
+</table></div>
+
+<h3>3.3 新增组件</h3>
+<div class="table-wrap"><table>
+<tr><th>组件</th><th>类型</th><th>职责</th><th>说明</th></tr>
+<tr><td><code>chunk_markdown</code></td><td>纯函数</td><td>按 Markdown 标题路径切分；超长小节按段落 / 窗口二次切分；记录行号</td><td>不切围栏代码块；片段 ≤ 800 字；离线可测</td></tr>
+<tr><td><code>EmbeddingProvider</code></td><td>协议</td><td><code>embed(texts) -&gt; list[list[float]]</code></td><td>独立于 v1 的 <code>Provider</code>；模型名与维度随文档记录</td></tr>
+<tr><td><code>FakeEmbedding</code></td><td>适配器</td><td>分词（ASCII 词 + CJK 二元组）→ 稳定哈希分桶 → L2 归一化</td><td><code>fake-hash-1024</code>，离线测试与无 Key 联调</td></tr>
+<tr><td><code>OpenAICompatEmbedding</code></td><td>适配器</td><td>调用 OpenAI 兼容 <code>/embeddings</code>，分批并校验维度</td><td>例如 SiliconFlow <code>BAAI/bge-m3</code>（1024 维）</td></tr>
+<tr><td><code>EmbeddingVector</code></td><td>列类型</td><td>PostgreSQL 映射 <code>vector</code>，SQLite 映射 JSON</td><td><code>store/types.py</code>；<code>alembic check</code> 保持一致</td></tr>
+<tr><td><code>search_knowledge</code></td><td>服务函数</td><td>权限与状态过滤 → 余弦 Top-K → 阈值 → 引用结果或知识缺口</td><td>PG 走 <code>&lt;=&gt;</code>，SQLite 走 Python 余弦；两条路径同一返回结构</td></tr>
+<tr><td><code>run_eval</code></td><td>服务函数</td><td>逐题检索、指标聚合、结果留档</td><td>写入 <code>eval_runs</code>；支持按 <code>as_login</code> 模拟其他身份</td></tr>
+<tr><td><code>validate_step</code></td><td>门禁函数</td><td>输出契约 + 引用编号 + 评审一致性</td><td>返回 <code>GateResult(passed, errors, output)</code>，永不抛异常</td></tr>
+<tr><td><code>execute_workflow</code></td><td>引擎</td><td>三步顺序执行、重试、设计修订、知识缺口、规格包组装</td><td>复用 <code>Run</code> 与 <code>DbRecorder</code>；支持转人工后 resume 断点续跑</td></tr>
+<tr><td><code>confirm_spec</code></td><td>领域函数</td><td>确认锁定、旧版本作废、需求状态推进</td><td>需 maintainer+；仅草稿可确认</td></tr>
+<tr><td><code>rag_query</code></td><td>Harness 工具</td><td>只读检索，返回带编号的证据文本或缺口说明</td><td>不写知识库与工作区；经 <code>ToolCall</code> 审计</td></tr>
+<tr><td>知识库页面</td><td>前端页面</td><td>文档库、检索、评估三个视图</td><td><code>/knowledge</code>；引用可跳原文片段</td></tr>
+<tr><td>规格页面</td><td>前端页面</td><td>规格列表、详情、步骤时间线、确认锁定</td><td><code>/specs</code>、<code>/specs/:id</code></td></tr>
+<tr><td>产物抽屉 / toast / 侧栏折叠</td><td>前端组件</td><td>补齐 v1 遗留交互</td><td>复用 <code>.drawer</code>、<code>.toast</code> 样式；折叠状态存本地</td></tr>
+</table></div>
+</section>
+
+<!-- s4 -->
+<section id="s4">
+<div class="prose"><h2>4 关键设计</h2>
+<h3>4.1 知识服务链路</h3>
+<p>导入分两步：先把文档切成片段并标注元数据，再向量化入库。检索是另一条链路：查询先经过<b>权限与状态过滤</b>（本项目、<code>active</code>、调用者角色 ≥ <code>min_role</code>），再按余弦相似度取 Top-K，最后按阈值判断是否构成知识缺口。过滤写在检索查询里，不是取回后再筛。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 380" role="img" aria-label="知识服务链路">
+<defs>
+<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<text class="t-zone" x="20" y="26">导入 · Indexing</text>
+<rect class="box" x="20" y="40" width="140" height="70" rx="2"/>
+<text class="t-b" x="90" y="66" text-anchor="middle">文档来源</text>
+<text class="t-s" x="90" y="86" text-anchor="middle">shared/knowledge</text>
+<text class="t-s" x="90" y="104" text-anchor="middle">或 POST 上传</text>
+<rect class="box" x="190" y="40" width="150" height="70" rx="2"/>
+<text class="t-b" x="265" y="66" text-anchor="middle">解析元数据</text>
+<text class="t-s" x="265" y="86" text-anchor="middle">front matter</text>
+<text class="t-s" x="265" y="104" text-anchor="middle">正文 + 行号基准</text>
+<rect class="box-new" x="370" y="40" width="170" height="70" rx="2"/>
+<text class="t-b on-new" x="455" y="66" text-anchor="middle">chunk_markdown</text>
+<text class="t-s on-new" x="455" y="86" text-anchor="middle">标题路径 · 行号</text>
+<text class="t-s on-new" x="455" y="104" text-anchor="middle">长节段落 / 窗口二次切分</text>
+<rect class="box-new" x="570" y="40" width="150" height="70" rx="2"/>
+<text class="t-b on-new" x="645" y="66" text-anchor="middle">EmbeddingProvider</text>
+<text class="t-s on-new" x="645" y="86" text-anchor="middle">FakeEmbedding 离线</text>
+<text class="t-s on-new" x="645" y="104" text-anchor="middle">OpenAI 兼容真实</text>
+<rect class="box" x="760" y="40" width="220" height="70" rx="2"/>
+<text class="t-b" x="870" y="66" text-anchor="middle">knowledge_chunks</text>
+<text class="t-s" x="870" y="86" text-anchor="middle">content · heading_path</text>
+<text class="t-s" x="870" y="104" text-anchor="middle">line_start/end · embedding(vector)</text>
+<path class="ln" d="M160 75 H186" marker-end="url(#ah2)"/>
+<path class="ln" d="M340 75 H366" marker-end="url(#ah2)"/>
+<path class="ln" d="M540 75 H566" marker-end="url(#ah2)"/>
+<path class="ln" d="M720 75 H756" marker-end="url(#ah2)"/>
+<text class="t-zone" x="20" y="214">检索 · Retrieval</text>
+<rect class="box" x="20" y="230" width="160" height="80" rx="2"/>
+<text class="t-b" x="100" y="258" text-anchor="middle">查询</text>
+<text class="t-s" x="100" y="278" text-anchor="middle">工作台检索</text>
+<text class="t-s" x="100" y="296" text-anchor="middle">工作流步骤 · rag_query</text>
+<rect class="box-new" x="210" y="230" width="200" height="80" rx="2"/>
+<text class="t-b on-new" x="310" y="258" text-anchor="middle">权限与状态过滤</text>
+<text class="t-s on-new" x="310" y="278" text-anchor="middle">本项目 · status = active</text>
+<text class="t-s on-new" x="310" y="296" text-anchor="middle">成员角色 ≥ 文档 min_role</text>
+<rect class="box-new" x="440" y="230" width="170" height="80" rx="2"/>
+<text class="t-b on-new" x="525" y="258" text-anchor="middle">余弦 Top-K</text>
+<text class="t-s on-new" x="525" y="278" text-anchor="middle">PG：pgvector &lt;=&gt;</text>
+<text class="t-s on-new" x="525" y="296" text-anchor="middle">SQLite：Python 余弦</text>
+<rect class="box-new" x="640" y="230" width="150" height="80" rx="2"/>
+<text class="t-b on-new" x="715" y="258" text-anchor="middle">阈值判定</text>
+<text class="t-s on-new" x="715" y="278" text-anchor="middle">score ≥ min_score</text>
+<text class="t-s on-new" x="715" y="296" text-anchor="middle">无结果 → 知识缺口</text>
+<rect class="box" x="820" y="230" width="160" height="80" rx="2"/>
+<text class="t-b" x="900" y="258" text-anchor="middle">引用结果</text>
+<text class="t-s" x="900" y="278" text-anchor="middle">文档 + 版本 + 路径</text>
+<text class="t-s" x="900" y="296" text-anchor="middle">行号 + 片段 + 分数</text>
+<path class="ln" d="M180 270 H206" marker-end="url(#ah2)"/>
+<path class="ln" d="M410 270 H436" marker-end="url(#ah2)"/>
+<path class="ln" d="M610 270 H636" marker-end="url(#ah2)"/>
+<path class="ln" d="M790 270 H816" marker-end="url(#ah2)"/>
+<path class="ln" d="M870 110 V170 H525 V226" marker-end="url(#ah2)"/>
+<text class="t-s" x="700" y="160" text-anchor="middle">读取候选片段与向量</text>
+<text class="t-s" x="20" y="350">过滤发生在检索查询里，不是取回后再筛；draft 与 deprecated 文档不参与检索；缺口响应带 gap_reason。</text>
+</svg></div>
+<figcaption>图 2 知识服务链路。上排是导入（切分 → 向量化 → 落库），下排是检索（过滤 → 余弦 Top-K → 阈值 → 引用或缺口）。同一份片段表同时服务工作台检索、工作流证据包和研发助理的 rag_query。</figcaption></figure>
+
+<div class="prose">
+<h3>4.2 顺序工作流与状态机</h3>
+<p>工作流是 <code>kind="workflow"</code> 的 Run：分析 → 设计 → 评审三步依次执行，每步先按固定模板检索证据（以发起人身份，查询由模板按字段截断拼接，总长 ≤ 500 字），再把编号引用和上游输出一起交给模型；输出必须过门禁才能推进。门禁失败带字段级反馈重试（≤ 2 次）；评审阻断时退回设计修订（≤ 1 轮）；检索无证据标记知识缺口并转人工。状态机只新增一条出边 <code>verifying → executing</code>（通过门禁进入下一步），10 个状态取值与 5 个终态不变。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 420" role="img" aria-label="顺序工作流与状态机">
+<defs>
+<marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box-new" x="30" y="36" width="140" height="54" rx="2"/>
+<text class="t-b on-new" x="100" y="59" text-anchor="middle">分析 analyze</text>
+<text class="t-s on-new" x="100" y="78" text-anchor="middle">需求 → 故事 / 验收标准</text>
+<rect class="box-new" x="210" y="36" width="140" height="54" rx="2"/>
+<text class="t-b on-new" x="280" y="59" text-anchor="middle">设计 design</text>
+<text class="t-s on-new" x="280" y="78" text-anchor="middle">接口契约 / 任务</text>
+<rect class="box-new" x="390" y="36" width="140" height="54" rx="2"/>
+<text class="t-b on-new" x="460" y="59" text-anchor="middle">评审 review</text>
+<text class="t-s on-new" x="460" y="78" text-anchor="middle">问题 / 结论</text>
+<rect class="box" x="580" y="36" width="160" height="54" rx="2"/>
+<text class="t-b" x="660" y="59" text-anchor="middle">规格包草稿</text>
+<text class="t-s" x="660" y="78" text-anchor="middle">SpecPackage draft vN</text>
+<rect class="box" x="800" y="36" width="170" height="54" rx="2"/>
+<text class="t-b" x="885" y="59" text-anchor="middle">待人工确认</text>
+<text class="t-s" x="885" y="78" text-anchor="middle">awaiting_review</text>
+<path class="ln" d="M170 63 H206" marker-end="url(#ah3)"/>
+<path class="ln" d="M350 63 H386" marker-end="url(#ah3)"/>
+<path class="ln" d="M530 63 H576" marker-end="url(#ah3)"/>
+<path class="ln" d="M740 63 H796" marker-end="url(#ah3)"/>
+<text class="t-s" x="188" y="104" text-anchor="middle">门禁通过</text>
+<text class="t-s" x="368" y="104" text-anchor="middle">门禁通过</text>
+<text class="t-s" x="553" y="104" text-anchor="middle">门禁通过</text>
+<text class="t-s" x="768" y="104" text-anchor="middle">全部通过</text>
+<path class="ln" d="M460 90 V126 H280 V94" marker-end="url(#ah3)"/>
+<text class="t-s" x="370" y="144" text-anchor="middle">评审阻断 → 退回设计修订（≤ 1 轮）</text>
+<text class="t-s" x="30" y="168">每步：固定查询模板检索证据 → 编号引用注入 → 模型输出 JSON → 门禁（结构 + 引用编号 + 规则）。</text>
+<text class="t-s" x="30" y="186">门禁失败带反馈重试（≤ 2 次），用尽转人工；检索无证据 → 步骤 gap，运行 handed_off（知识缺口）。</text>
+<rect class="box" x="30" y="236" width="110" height="50" rx="2"/>
+<text class="t-b" x="85" y="258" text-anchor="middle">就绪</text>
+<text class="t-m" x="85" y="276" text-anchor="middle">ready</text>
+<rect class="box-new" x="170" y="236" width="130" height="50" rx="2"/>
+<text class="t-b on-new" x="235" y="258" text-anchor="middle">执行</text>
+<text class="t-m on-new" x="235" y="276" text-anchor="middle">executing</text>
+<rect class="box-new" x="330" y="236" width="130" height="50" rx="2"/>
+<text class="t-b on-new" x="395" y="258" text-anchor="middle">验证</text>
+<text class="t-m on-new" x="395" y="276" text-anchor="middle">verifying</text>
+<rect class="box" x="500" y="236" width="150" height="50" rx="2"/>
+<text class="t-b" x="575" y="258" text-anchor="middle">待人工确认</text>
+<text class="t-m" x="575" y="276" text-anchor="middle">awaiting_review</text>
+<rect class="zone-low" x="720" y="236" width="150" height="50" rx="2"/>
+<text class="t-b t-warn" x="795" y="258" text-anchor="middle">转人工</text>
+<text class="t-m" x="795" y="276" text-anchor="middle">handed_off</text>
+<path class="ln" d="M140 261 H166" marker-end="url(#ah3)"/>
+<path class="ln" d="M300 261 H326" marker-end="url(#ah3)"/>
+<path class="ln-brand" d="M460 261 H496" marker-end="url(#ahb3)"/>
+<text class="t-s t-brand" x="478" y="228" text-anchor="middle">全部通过</text>
+<path class="ln-brand" d="M395 236 V214 H235 V232" marker-end="url(#ahb3)"/>
+<text class="t-s t-brand halo" x="315" y="208" text-anchor="middle">通过门禁 → 下一步</text>
+<path class="ln" d="M395 286 V316" marker-end="url(#ah3)"/>
+<text class="t-s" x="405" y="305">门禁失败 / 评审阻断</text>
+<rect class="box" x="330" y="320" width="130" height="46" rx="2"/>
+<text class="t-b" x="395" y="341" text-anchor="middle">反馈</text>
+<text class="t-m" x="395" y="357" text-anchor="middle">feedback</text>
+<rect class="box" x="170" y="320" width="130" height="46" rx="2"/>
+<text class="t-b" x="235" y="341" text-anchor="middle">修复</text>
+<text class="t-m" x="235" y="357" text-anchor="middle">repairing</text>
+<path class="ln" d="M330 343 H304" marker-end="url(#ah3)"/>
+<path class="ln" d="M235 320 V290" marker-end="url(#ah3)"/>
+<text class="t-s" x="245" y="308">带反馈重试 / 修订</text>
+<path class="ln" d="M460 343 H795 V290" marker-end="url(#ah3)"/>
+<text class="t-s" x="600" y="337" text-anchor="middle">重试用尽 / 修订用尽</text>
+<text class="t-s" x="30" y="400">任意非终态 → cancelled / failed。v2 新增一条出边 verifying → executing（青色回路），10 个状态取值与 5 个终态不变。</text>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v2 新增：步骤、门禁与状态机出边</span><span><i class="sw sw--low"></i>转人工出口</span></div>
+<figcaption>图 3 顺序工作流与状态机。上排是三步流程与规格包草稿；下排是 Run 状态机。评审阻断退回设计修订后重新评审；转人工后补资料或调整后可 resume，从第一个未通过的步骤继续。</figcaption></figure>
+
+<div class="prose">
+<h3>4.3 规格包版本与确认</h3>
+<p><b>规格包版本与确认做什么：</b>它既是规格产物的版本管理，也是进入交付前的人工确认门禁。工作流每次评审通过生成一个新的草稿版本（v1、v2…）；maintainer 及以上人工确认后，该版本被锁定为「已确认」——内容与内容哈希不可变，同一需求此前已确认的版本自动作废；需求状态变为进行中（<code>active</code>），后续版本从已确认版本创建分支与变更。没有确认的草稿不会进入交付。</p>
+<p>规格包的 <code>citations</code> 是三步证据去重合并后的列表（按分析 → 设计 → 评审顺序，重新编号 1..N）；<code>content</code> 里各步的 <code>citations</code> 与评审问题的 <code>evidence_refs</code> 指向这个合并编号。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 300" role="img" aria-label="规格包版本与确认">
+<defs>
+<marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box-new" x="40" y="50" width="170" height="50" rx="2"/>
+<text class="t-b on-new" x="125" y="72" text-anchor="middle">SpecPackage 草稿 v1</text>
+<text class="t-m on-new" x="125" y="90" text-anchor="middle">draft</text>
+<rect class="box" x="300" y="50" width="170" height="50" rx="2"/>
+<text class="t-b" x="385" y="72" text-anchor="middle">已确认 v1</text>
+<text class="t-m" x="385" y="90" text-anchor="middle">confirmed</text>
+<rect class="box-new" x="40" y="170" width="170" height="50" rx="2"/>
+<text class="t-b on-new" x="125" y="192" text-anchor="middle">SpecPackage 草稿 v2</text>
+<text class="t-m on-new" x="125" y="210" text-anchor="middle">draft</text>
+<rect class="box" x="300" y="170" width="170" height="50" rx="2"/>
+<text class="t-b" x="385" y="192" text-anchor="middle">已确认 v2</text>
+<text class="t-m" x="385" y="210" text-anchor="middle">confirmed</text>
+<path class="ln" d="M210 75 H296" marker-end="url(#ah4)"/>
+<text class="t-s" x="255" y="40" text-anchor="middle">confirm（maintainer+）</text>
+<path class="ln" d="M210 195 H296" marker-end="url(#ah4)"/>
+<text class="t-s" x="255" y="238" text-anchor="middle">confirm（maintainer+）</text>
+<path class="ln" d="M385 170 V104" marker-end="url(#ah4)"/>
+<text class="t-s" x="395" y="140">旧版 v1 → superseded</text>
+<rect class="note-svg" x="560" y="40" width="400" height="190" rx="2"/>
+<text class="t-b" x="574" y="66">确认与锁定 · 要点</text>
+<text class="t-b" x="574" y="94">版本递增</text>
+<text class="t-s" x="668" y="94">每次工作流通过 → 新草稿 vN</text>
+<text class="t-b" x="574" y="118">谁能确认</text>
+<text class="t-s" x="668" y="118">maintainer 及以上（developer 403）</text>
+<text class="t-b" x="574" y="142">确认即锁定</text>
+<text class="t-s" x="668" y="142">内容与哈希不可变，无修改接口</text>
+<text class="t-b" x="574" y="166">旧版作废</text>
+<text class="t-s" x="668" y="166">旧的 confirmed → superseded（同事务）</text>
+<text class="t-b" x="574" y="190">进入交付</text>
+<text class="t-s" x="668" y="190">需求 → active；后续版本从确认版建分支</text>
+<text class="t-b" x="574" y="214">重跑</text>
+<text class="t-s" x="668" y="214">再跑工作流 → 新草稿版本，历史保留</text>
+</svg></div>
+<figcaption>图 4 规格包版本与确认。每次工作流通过生成一个草稿版本；确认锁定当前版本，并把旧的已确认版本作废。</figcaption></figure>
+
+<div class="prose">
+<h3>4.4 新增数据模型</h3>
+<p>在 v1 的 11 张表之外新增 6 张表。既有表不改结构：工作流复用 <code>runs</code>、<code>model_calls</code>、<code>tool_calls</code>、<code>events</code>；规格包确认后只更新需求的状态字段。</p>
+<div class="table-wrap"><table>
+<tr><th>表</th><th>用途</th><th>关键字段</th></tr>
+<tr><td><code>knowledge_documents</code></td><td>知识文档与元数据</td><td><code>project_id</code>, <code>slug</code>, <code>title</code>, <code>doc_type</code>, <code>version</code>, <code>status</code>(draft / active / deprecated), <code>min_role</code>, <code>content_hash</code>, <code>embedding_model</code>, <code>chunk_count</code>；唯一约束 <code>(project_id, slug)</code></td></tr>
+<tr><td><code>knowledge_chunks</code></td><td>文档片段与向量</td><td><code>document_id</code>, <code>seq</code>, <code>heading_path</code>, <code>content</code>, <code>line_start</code>, <code>line_end</code>, <code>embedding</code>（<code>EmbeddingVector</code>）</td></tr>
+<tr><td><code>workflow_steps</code></td><td>工作流步骤</td><td><code>run_id</code>, <code>step_key</code>(analyze / design / review), <code>seq</code>, <code>status</code>, <code>attempt_count</code>；唯一约束 <code>(run_id, step_key)</code></td></tr>
+<tr><td><code>workflow_step_attempts</code></td><td>每次尝试的证据与输出</td><td><code>step_id</code>, <code>attempt</code>, <code>status</code>, <code>feedback</code>, <code>query</code>, <code>evidence</code>, <code>output</code>, <code>raw_output</code>, <code>gate</code>, <code>prompt_tokens</code>, <code>completion_tokens</code></td></tr>
+<tr><td><code>spec_packages</code></td><td>规格包与版本</td><td><code>requirement_id</code>, <code>version</code>, <code>status</code>(draft / confirmed / superseded), <code>workflow_run_id</code>, <code>content</code>, <code>citations</code>, <code>content_hash</code>, <code>confirmed_by</code>, <code>confirmed_at</code>；唯一约束 <code>(requirement_id, version)</code></td></tr>
+<tr><td><code>eval_runs</code></td><td>评估运行留档</td><td><code>project_id</code>, <code>k</code>, <code>embedding_model</code>, <code>metrics</code>, <code>results</code></td></tr>
+</table></div>
+
+<h3>4.5 权限矩阵</h3>
+<div class="table-wrap"><table>
+<tr><th>操作</th><th>最低要求</th><th>说明</th></tr>
+<tr><td>查看文档 / 检索 / 查看评估历史</td><td>项目成员，且角色 ≥ 文档 <code>min_role</code></td><td>在检索查询里过滤；非成员返回 403</td></tr>
+<tr><td>新建文档 / 更新正文</td><td>developer</td><td>新建或更新后立即切分、向量化</td></tr>
+<tr><td>修改元数据（状态、版本、<code>min_role</code>）/ 删除文档</td><td>maintainer</td><td>控制文档是否生效、谁能读</td></tr>
+<tr><td>运行评估</td><td>developer</td><td>结果写入 <code>eval_runs</code></td></tr>
+<tr><td>发起规格工作流</td><td>developer</td><td>同一需求同时只允许一个进行中的工作流</td></tr>
+<tr><td>查看规格包 / 工作流步骤</td><td>viewer</td><td>按项目成员校验</td></tr>
+<tr><td>确认并锁定规格包</td><td>maintainer</td><td>developer 调用返回 403；仅草稿可确认</td></tr>
+<tr><td>查看步骤 / 规格包 / 评估详情中的引用</td><td>按引用快照的文档 <code>min_role</code></td><td>引用对象快照 <code>min_role</code>；查看者角色不足时该引用脱敏（只保留编号与所需角色），不返回原文</td></tr>
+<tr><td>研发助理 <code>rag_query</code></td><td>会话所属项目成员</td><td>按发起人角色过滤，只读</td></tr>
+</table></div>
+
+<h3>4.6 Embedding 与双路径检索</h3>
+<p>DeepSeek 的公开接口只有对话模型，没有 embeddings 端点，因此新增独立的 <code>EmbeddingProvider</code> 协议：<code>FakeEmbedding</code> 负责离线测试（ASCII 词 + CJK 二元组 → 稳定哈希分桶 → L2 归一化，1024 维，跨进程确定）；<code>OpenAICompatEmbedding</code> 负责真实检索（任意 OpenAI 兼容 <code>/embeddings</code>，如 SiliconFlow 的 <code>BAAI/bge-m3</code>）。同一索引固定模型与维度，文档记录 <code>embedding_model</code>；更换模型后重新导入。</p>
+<div class="table-wrap"><table>
+<tr><th>环境</th><th>向量存储</th><th>相似度计算</th><th>说明</th></tr>
+<tr><td>PostgreSQL 16 + pgvector</td><td><code>vector</code> 列（不定长）</td><td>SQL：<code>1 - (embedding &lt;=&gt; :q)</code>，按距离排序取 Top-K</td><td>迁移 002 执行 <code>CREATE EXTENSION IF NOT EXISTS vector</code>；语料规模小，暂不建 ANN 索引</td></tr>
+<tr><td>SQLite（离线测试）</td><td>JSON 文本</td><td>Python 计算余弦（向量已归一化）</td><td>同一过滤条件、同一返回结构；<code>make test</code> 用这条路径</td></tr>
+</table></div>
+
+<h3>4.7 研发助理 rag_query 只读工具</h3>
+<p>知识服务同时注册为研发助理的 Harness 工具 <code>rag_query(query, top_k?)</code>。工具在 Worker 内以会话发起人身份执行，复用 <code>search_knowledge</code> 的项目与角色过滤；有结果时返回带 <code>[n]</code> 编号的证据文本，无结果时返回知识缺口说明。每次调用经 <code>ToolCall</code> 落库并写 <code>run.tool_called</code> 事件；工具只读，不写知识库与工作区。系统提示要求助理涉及企业规范、字段口径、历史故障时先检索，回答用 <code>[n]</code> 标注引用，检索无结果时明确说明缺口。</p>
+</div>
+</section>
+
+<!-- s5 -->
+<section id="s5">
+<div class="prose"><h2>5 关键时序</h2>
+<h3>5.1 知识导入与检索</h3>
+<p>导入由「上传文档」或 seed 触发：切分、向量化、写片段表。检索由工作台、工作流步骤或 <code>rag_query</code> 触发：过滤、余弦 Top-K、阈值判定，返回引用结果或知识缺口。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 560" role="img" aria-label="知识导入与检索时序">
+<defs>
+<marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="40" y="20" width="120" height="36" rx="2"/><text class="t-b" x="100" y="43" text-anchor="middle">调用方</text>
+<rect class="box-new" x="210" y="20" width="120" height="36" rx="2"/><text class="t-b on-new" x="270" y="43" text-anchor="middle">API</text>
+<rect class="box-new" x="380" y="20" width="120" height="36" rx="2"/><text class="t-b on-new" x="440" y="43" text-anchor="middle">知识服务</text>
+<rect class="box-new" x="550" y="20" width="120" height="36" rx="2"/><text class="t-b on-new" x="610" y="43" text-anchor="middle">Embedding</text>
+<rect class="box" x="740" y="20" width="120" height="36" rx="2"/><text class="t-b" x="800" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M100 56 V520 M270 56 V520 M440 56 V520 M610 56 V520 M800 56 V520"/>
+<text class="t-s" x="183" y="86" text-anchor="middle">① POST .../knowledge/documents（developer+）</text>
+<path class="ln" d="M100 92 H266" marker-end="url(#ah5)"/>
+<text class="t-s" x="353" y="119" text-anchor="middle">② ingest_document（正文 + 元数据）</text>
+<path class="ln" d="M270 124 H436" marker-end="url(#ah5)"/>
+<text class="t-s" x="500" y="172">③ chunk_markdown：标题路径 + 行号</text>
+<path class="ln" d="M440 158 H490 V178 H444" marker-end="url(#ah5)"/>
+<text class="t-s t-brand" x="523" y="196" text-anchor="middle">④ embed（标题路径 + 片段）</text>
+<path class="ln-brand" d="M440 204 H606" marker-end="url(#ahb5)"/>
+<text class="t-s" x="527" y="229" text-anchor="middle">⑤ 向量（Fake 1024 维 / 真实模型）</text>
+<path class="ln-ret" d="M610 236 H444" marker-end="url(#ah5)"/>
+<text class="t-s" x="618" y="263" text-anchor="middle">⑥ 写入 knowledge_documents · knowledge_chunks</text>
+<path class="ln" d="M440 270 H796" marker-end="url(#ah5)"/>
+<text class="t-s" x="187" y="297" text-anchor="middle">⑦ 201 · 文档详情（元数据 + 片段）</text>
+<path class="ln-ret" d="M270 304 H104" marker-end="url(#ah5)"/>
+<text class="t-s" x="183" y="337" text-anchor="middle">⑧ POST .../knowledge/search {query, k}</text>
+<path class="ln" d="M100 344 H266" marker-end="url(#ah5)"/>
+<text class="t-s" x="353" y="371" text-anchor="middle">⑨ search_knowledge（成员身份, query, k）</text>
+<path class="ln" d="M270 376 H436" marker-end="url(#ah5)"/>
+<text class="t-s" x="618" y="405" text-anchor="middle">⑩ 过滤查询（本项目 · active · 角色 ≥ min_role）+ 余弦 Top-K</text>
+<path class="ln" d="M440 412 H796" marker-end="url(#ah5)"/>
+<text class="t-s" x="622" y="437" text-anchor="middle">⑪ 候选片段与分数</text>
+<path class="ln-ret" d="M800 444 H444" marker-end="url(#ah5)"/>
+<text class="t-s" x="357" y="471" text-anchor="middle">⑫ 阈值过滤 → 引用结果 / 知识缺口</text>
+<path class="ln-ret" d="M440 478 H274" marker-end="url(#ah5)"/>
+<text class="t-s" x="187" y="505" text-anchor="middle">⑬ 200 · {results, gap, gap_reason}</text>
+<path class="ln-ret" d="M270 512 H104" marker-end="url(#ah5)"/>
+</svg></div>
+<div class="legend"><span>实线：调用 · 青色：向量化调用 · 虚线：返回</span></div>
+<figcaption>图 5 知识导入与检索时序。导入时 Embedding 调用发生在知识服务内；检索时权限过滤和余弦计算都在知识服务 → PostgreSQL 这一段完成，API 只做身份与参数校验。</figcaption></figure>
+
+<div class="prose"><h3>5.2 一次规格工作流</h3>
+<p>以「退款接口增加金额上限校验」为例：发起后拿到运行编号，Worker 依次执行分析、设计、评审；每一步都重新检索证据，模型调用记入 <code>model_calls</code>，每次尝试记入 <code>workflow_step_attempts</code>。全部通过后生成规格包草稿，由 maintainer 确认锁定。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 740" role="img" aria-label="一次规格工作流时序">
+<defs>
+<marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="20" y="20" width="100" height="36" rx="2"/><text class="t-b" x="70" y="43" text-anchor="middle">研发人员</text>
+<rect class="box-new" x="180" y="20" width="100" height="36" rx="2"/><text class="t-b on-new" x="230" y="43" text-anchor="middle">API</text>
+<rect class="box-new" x="350" y="20" width="100" height="36" rx="2"/><text class="t-b on-new" x="400" y="43" text-anchor="middle">Worker</text>
+<rect class="box-new" x="520" y="20" width="100" height="36" rx="2"/><text class="t-b on-new" x="570" y="43" text-anchor="middle">知识服务</text>
+<rect class="box" x="690" y="20" width="100" height="36" rx="2"/><text class="t-b" x="740" y="43" text-anchor="middle">DeepSeek</text>
+<rect class="box" x="840" y="20" width="100" height="36" rx="2"/><text class="t-b" x="890" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M70 56 V720 M230 56 V720 M400 56 V720 M570 56 V720 M740 56 V720 M890 56 V720"/>
+<text class="t-s" x="8" y="86" text-anchor="start">① POST /requirements/{id}/spec-workflow（developer+）</text>
+<path class="ln" d="M70 92 H226" marker-end="url(#ah6)"/>
+<text class="t-s" x="558" y="119" text-anchor="middle">② 创建 workflow 运行（ready）+ 三步 pending</text>
+<path class="ln" d="M230 124 H886" marker-end="url(#ah6)"/>
+<text class="t-s" x="150" y="151" text-anchor="middle">③ 202 · 运行编号</text>
+<path class="ln-ret" d="M230 158 H74" marker-end="url(#ah6)"/>
+<text class="t-s" x="313" y="183" text-anchor="middle">④ 投递运行（经 RQ）</text>
+<path class="ln" d="M230 190 H396" marker-end="url(#ah6)"/>
+<rect class="frag" x="335" y="212" width="590" height="340" rx="3"/>
+<path class="frag-tab" d="M335 212 H580 V226 L572 234 H335 Z"/><text class="t-frag" x="343" y="227">loop · 步骤 analyze → design → review（每次尝试）</text>
+<text class="t-s" x="483" y="249" text-anchor="middle">⑤ 检索（固定查询模板，发起人身份）</text>
+<path class="ln" d="M400 256 H566" marker-end="url(#ah6)"/>
+<text class="t-s" x="485" y="279" text-anchor="middle">⑥ 证据包（编号引用）或知识缺口</text>
+<path class="ln-ret" d="M570 286 H404" marker-end="url(#ah6)"/>
+<text class="t-s t-brand" x="568" y="309" text-anchor="middle">⑦ 证据 + 上游输出 + 输出契约</text>
+<path class="ln-brand" d="M400 316 H736" marker-end="url(#ahb6)"/>
+<text class="t-s" x="572" y="339" text-anchor="middle">⑧ JSON 输出（可能不合法）</text>
+<path class="ln-ret" d="M740 346 H404" marker-end="url(#ah6)"/>
+<text class="t-s" x="643" y="369" text-anchor="middle">⑨ validate_step 门禁（结构 / 引用 / 规则）</text>
+<path class="ln" d="M400 376 H886" marker-end="url(#ah6)"/>
+<rect class="frag" x="345" y="392" width="570" height="104" rx="3"/>
+<path class="frag-tab" d="M345 392 H410 V406 L402 414 H345 Z"/><text class="t-frag" x="353" y="407">alt</text>
+<text class="t-guard" x="356" y="428">[门禁失败]</text>
+<text class="t-s" x="470" y="428">带反馈重试当前步骤（≤ 2 次），尝试记录保留</text>
+<path class="frag" d="M345 438 H915" stroke-dasharray="5 4"/>
+<text class="t-guard" x="356" y="454">[评审阻断]</text>
+<text class="t-s" x="470" y="454">退回设计修订（≤ 1 轮），重新评审</text>
+<path class="frag" d="M345 464 H915" stroke-dasharray="5 4"/>
+<text class="t-guard" x="356" y="480">[检索无证据]</text>
+<text class="t-s" x="470" y="480">步骤 status=gap，运行 handed_off（知识缺口）</text>
+<text class="t-s" x="643" y="513" text-anchor="middle">⑩ 写入 workflow_step_attempts · model_calls · events</text>
+<path class="ln" d="M400 520 H886" marker-end="url(#ah6)"/>
+<text class="t-s" x="643" y="566" text-anchor="middle">⑪ 全部通过 → spec_packages（draft vN）· 运行 → awaiting_review</text>
+<path class="ln" d="M400 573 H886" marker-end="url(#ah6)"/>
+<text class="t-s" x="150" y="596" text-anchor="middle">⑫ SSE · 步骤状态与规格包草稿</text>
+<path class="ln-ret" d="M230 603 H74" marker-end="url(#ah6)"/>
+<text class="t-s" x="148" y="631" text-anchor="middle">⑬ POST /specs/{id}/confirm（maintainer+）</text>
+<path class="ln" d="M70 638 H226" marker-end="url(#ah6)"/>
+<text class="t-s" x="558" y="663" text-anchor="middle">⑭ confirmed · 旧版 superseded · 需求 → active</text>
+<path class="ln" d="M230 670 H886" marker-end="url(#ah6)"/>
+<text class="t-s" x="150" y="695" text-anchor="middle">⑮ 200 · 规格包已锁定</text>
+<path class="ln-ret" d="M230 702 H74" marker-end="url(#ah6)"/>
+</svg></div>
+<div class="legend"><span>实线：调用 · 青色：模型调用 · 虚线：返回或推送 · 虚线框：循环与分支</span></div>
+<figcaption>图 6 一次规格工作流时序。loop 框内三步结构相同：检索证据 → 调模型 → 门禁 → 落库；alt 框列出三种出口。全部通过后由 maintainer 人工确认规格包，确认不改内容，只锁定版本。</figcaption></figure>
+</section>
+
+<!-- s6 -->
+<section class="prose" id="s6">
+<h2>6 接口一览（v2 新增）</h2>
+<p>新接口挂在 <code>/api/v1</code> 下，沿用统一错误结构 <code>{"error":{"code","message"}}</code>。v1 已有路由的路径与响应字段不删减，只做增量：项目列表增加 <code>documents</code>、<code>specs</code> 计数；<code>/meta/roadmap</code> 的 <code>current_version</code> 为 <code>v2.0</code>，<code>versions</code> 列出到 v2.0。</p>
+<div class="table-wrap"><table>
+<tr><th>方法与路径</th><th>最低角色</th><th>说明</th></tr>
+<tr><td><code>GET /projects/{key}/knowledge/documents</code></td><td>viewer（按文档 <code>min_role</code> 过滤）</td><td>可见文档列表</td></tr>
+<tr><td><code>POST /projects/{key}/knowledge/documents</code></td><td>developer</td><td>新建文档：切分、向量化、入库，返回 201 详情</td></tr>
+<tr><td><code>GET /knowledge/documents/{doc_id}</code></td><td>成员且 ≥ <code>min_role</code></td><td>文档详情 + 片段（标题路径、行号）</td></tr>
+<tr><td><code>PUT /knowledge/documents/{doc_id}</code></td><td>developer</td><td>更新正文并重建片段</td></tr>
+<tr><td><code>PATCH /knowledge/documents/{doc_id}</code></td><td>maintainer</td><td>修改元数据：title / doc_type / version / status / min_role / source_uri</td></tr>
+<tr><td><code>DELETE /knowledge/documents/{doc_id}</code></td><td>maintainer</td><td>删除文档与片段</td></tr>
+<tr><td><code>POST /projects/{key}/knowledge/search</code></td><td>viewer</td><td>检索：引用结果 + 缺口</td></tr>
+<tr><td><code>POST /projects/{key}/knowledge/eval</code></td><td>developer</td><td>运行评估问题集并留档</td></tr>
+<tr><td><code>GET /projects/{key}/knowledge/eval-runs</code></td><td>viewer</td><td>评估历史（摘要）</td></tr>
+<tr><td><code>GET /knowledge/eval-runs/{id}</code></td><td>成员</td><td>评估详情（指标 + 逐题结果）</td></tr>
+<tr><td><code>POST /requirements/{req_id}/spec-workflow</code></td><td>developer</td><td>发起规格工作流，202 <code>{mode, run}</code>；进行中重复发起 409</td></tr>
+<tr><td><code>GET /requirements/{req_id}/specs</code></td><td>viewer</td><td>规格包版本列表</td></tr>
+<tr><td><code>GET /specs/{spec_id}</code></td><td>viewer</td><td>规格包详情：content、citations、确认信息、工作流运行</td></tr>
+<tr><td><code>POST /specs/{spec_id}/confirm</code></td><td>maintainer</td><td>确认并锁定；旧版本作废；需求 → active</td></tr>
+<tr><td><code>GET /runs/{run_id}/steps</code></td><td>viewer</td><td>工作流步骤与每次尝试（查询、证据、输出、门禁）</td></tr>
+</table></div>
+</section>
+
+<!-- s7 -->
+<section id="s7">
+<div class="prose"><h2>7 部署与配置</h2>
+<p>在 v1 的 Compose 基础上：api 与 worker 多挂一个只读的 <code>knowledge</code> 卷（语料与评估问题集）；PostgreSQL 仍用 <code>pgvector/pgvector:pg16</code> 镜像，迁移 002 启用 <code>vector</code> 扩展；api 与 worker 都通过 compose 的 <code>env_file</code> 读取同一份 <code>.env</code>。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 340" role="img" aria-label="v2 Compose 部署">
+<defs><marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone-mid" x="20" y="20" width="700" height="300" rx="4"/>
+<text class="t-zone" x="36" y="40">docker compose · 网络 shipcycle</text>
+<rect class="box" x="40" y="60" width="150" height="80" rx="2"/><text class="t-b" x="115" y="92" text-anchor="middle">web</text><text class="t-m" x="115" y="112" text-anchor="middle">:5173 → 宿主机</text><text class="t-s" x="115" y="132" text-anchor="middle">React 构建产物</text>
+<rect class="box-new" x="220" y="60" width="150" height="80" rx="2"/><text class="t-b on-new" x="295" y="92" text-anchor="middle">api</text><text class="t-m on-new" x="295" y="112" text-anchor="middle">:8000 → 宿主机</text><text class="t-s on-new" x="295" y="132" text-anchor="middle">FastAPI · 知识 / 规格路由</text>
+<rect class="box-new" x="400" y="60" width="150" height="80" rx="2"/><text class="t-b on-new" x="475" y="92" text-anchor="middle">worker</text><text class="t-m on-new" x="475" y="112" text-anchor="middle">rq worker runs</text><text class="t-s on-new" x="475" y="132" text-anchor="middle">工作流引擎 · 知识服务</text>
+<rect class="box" x="40" y="190" width="150" height="90" rx="2"/><text class="t-b" x="115" y="216" text-anchor="middle">volumes</text><text class="t-s" x="115" y="238" text-anchor="middle">pgdata/ · workspaces/</text><text class="t-s" x="115" y="258" text-anchor="middle">knowledge/（只读）</text>
+<rect class="box" x="220" y="190" width="150" height="70" rx="2"/><text class="t-b" x="295" y="218" text-anchor="middle">postgres</text><text class="t-m" x="295" y="240" text-anchor="middle">pgvector/pg16 · 内部</text>
+<rect class="box" x="400" y="190" width="150" height="70" rx="2"/><text class="t-b" x="475" y="218" text-anchor="middle">redis</text><text class="t-m" x="475" y="240" text-anchor="middle">redis:7 · 内部</text>
+<path class="ln" d="M190 100 H216" marker-end="url(#ah7)"/>
+<path class="ln" d="M295 140 V186" marker-end="url(#ah7)"/>
+<path class="ln" d="M370 140 L415 186" marker-end="url(#ah7)"/>
+<path class="ln" d="M400 140 L345 186" marker-end="url(#ah7)"/>
+<path class="ln" d="M475 190 V144" marker-end="url(#ah7)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="160" rx="4"/>
+<text class="t-zone" x="756" y="40">外部服务</text>
+<rect class="box" x="760" y="52" width="200" height="46" rx="2"/><text class="t-b" x="860" y="72" text-anchor="middle">DeepSeek API</text><text class="t-s" x="860" y="90" text-anchor="middle">对话模型</text>
+<rect class="box-new" x="760" y="110" width="200" height="56" rx="2"/><text class="t-b on-new" x="860" y="132" text-anchor="middle">Embedding 服务（v2）</text><text class="t-s on-new" x="860" y="150" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<rect class="zone-low" x="740" y="200" width="240" height="120" rx="4"/>
+<text class="t-zone t-warn" x="756" y="220">配置</text>
+<text class="t-m" x="756" y="244">EMBEDDING_PROVIDER（fake 可离线）</text>
+<text class="t-m" x="756" y="264">EMBEDDING_API_KEY → worker</text>
+<text class="t-m" x="756" y="284">DEEPSEEK_API_KEY → worker</text>
+<text class="t-s" x="756" y="304">.env 不入库 · knowledge 卷只读</text>
+<path class="ln-brand" d="M550 80 H726 V75 H756" marker-end="url(#ahb7)"/>
+<path class="ln-brand" d="M550 118 H732 V138 H756" marker-end="url(#ahb7)"/>
+</svg></div>
+<figcaption>图 7 v2 Compose 部署。api 与 worker 共用同一镜像和 .env；知识语料只读挂载；PostgreSQL 启用 pgvector 扩展；真实 Embedding 服务与 DeepSeek 一样只在 Worker 进程内访问。</figcaption></figure>
+<div class="table-wrap"><table>
+<tr><th>设置</th><th>环境变量</th><th>默认</th><th>说明</th></tr>
+<tr><td><code>embedding_provider</code></td><td><code>EMBEDDING_PROVIDER</code></td><td><code>fake</code></td><td><code>fake</code> / <code>openai_compat</code></td></tr>
+<tr><td><code>embedding_api_key</code></td><td><code>EMBEDDING_API_KEY</code></td><td><code>""</code></td><td>OpenAI 兼容接口 Key</td></tr>
+<tr><td><code>embedding_base_url</code></td><td><code>EMBEDDING_BASE_URL</code></td><td><code>https://api.siliconflow.cn/v1</code></td><td>兼容 <code>/embeddings</code> 的服务地址</td></tr>
+<tr><td><code>embedding_model</code></td><td><code>EMBEDDING_MODEL</code></td><td><code>BAAI/bge-m3</code></td><td>真实模型名</td></tr>
+<tr><td><code>embedding_dim</code></td><td><code>EMBEDDING_DIM</code></td><td><code>1024</code></td><td>Fake 桶数；真实接口返回维度校验</td></tr>
+<tr><td><code>knowledge_dir</code></td><td><code>KNOWLEDGE_DIR</code></td><td><code>../../../shared/knowledge</code></td><td>语料与评估问题集目录</td></tr>
+<tr><td><code>knowledge_top_k</code></td><td><code>KNOWLEDGE_TOP_K</code></td><td><code>5</code></td><td>默认检索条数（1～20）</td></tr>
+<tr><td><code>knowledge_min_score</code></td><td><code>KNOWLEDGE_MIN_SCORE</code></td><td><code>0.20</code></td><td>缺口阈值（用种子语料与 FakeEmbedding 校准）</td></tr>
+<tr><td><code>chunk_max_chars</code></td><td><code>CHUNK_MAX_CHARS</code></td><td><code>800</code></td><td>片段上限</td></tr>
+<tr><td><code>chunk_overlap_chars</code></td><td><code>CHUNK_OVERLAP_CHARS</code></td><td><code>80</code></td><td>超长段落窗口重叠</td></tr>
+<tr><td><code>workflow_max_attempts</code></td><td><code>WORKFLOW_MAX_ATTEMPTS</code></td><td><code>2</code></td><td>每步每次执行的重试上限</td></tr>
+<tr><td><code>workflow_max_design_rounds</code></td><td><code>WORKFLOW_MAX_DESIGN_ROUNDS</code></td><td><code>1</code></td><td>评审阻断后的设计修订轮次上限</td></tr>
+</table></div>
+</section>
+
+<!-- s8 -->
+<section class="prose" id="s8">
+<h2>8 测试与交付</h2>
+<h3>8.1 测试对照</h3>
+<div class="table-wrap"><table>
+<tr><th>测试（课程大纲 · 知识库与规格工作流）</th><th>自动化测试</th><th>覆盖内容</th></tr>
+<tr><td>使用课程规范文档完成一次检索，答案引用能定位到原文</td><td><code>test_knowledge.py</code>、<code>test_eval.py</code></td><td>上传 → 切分（标题路径 / 行号）→ 检索 → 引用（文档、版本、标题路径、行号、片段）→ 评估基线</td></tr>
+<tr><td>资料不足时标记缺口；检索结果不能包含无权访问的文档</td><td><code>test_knowledge.py</code>、<code>test_eval.py</code></td><td>阈值缺口；跨项目、高于角色、draft / deprecated 文档过滤；guest 403；评估 <code>leak_count=0</code></td></tr>
+<tr><td>同一需求完成「分析 → 设计 → 评审」顺序流程，规格经人工确认后进入下一版本</td><td><code>test_workflow.py</code></td><td>三步执行与门禁；重试、修订、缺口、转人工与恢复；确认锁定、旧版本作废、需求变 active</td></tr>
+<tr><td>研发助理只读知识工具</td><td><code>test_rag_tool.py</code></td><td><code>rag_query</code> 调用落库、带编号引用、项目与角色过滤、缺口说明</td></tr>
+<tr><td>v1 回归</td><td><code>test_access.py / test_persistence.py / test_runs.py</code></td><td>v1 的 15 项测试原样通过</td></tr>
+</table></div>
+<p>离线命令：<code>make test</code>（SQLite + <code>RUN_MODE=inline</code> + <code>PROVIDER=fake</code> + <code>EMBEDDING_PROVIDER=fake</code>），不依赖任何 Key。</p>
+
+<h3>8.2 交付物</h3>
+<div class="table-wrap"><table>
+<tr><th>交付物</th><th>位置</th><th>内容</th></tr>
+<tr><td>语料</td><td><code>shared/knowledge/</code></td><td>北辰云商 API 规范、数据库字典、代码规范、退款业务规则、历史故障、权限与状态用例，以及 <code>pay/eval/questions.json</code></td></tr>
+<tr><td>设计原型</td><td><code>versions/v2-knowledge/design/</code></td><td>知识库（文档 / 检索 / 评估）、规格列表与详情、需求规格区、运行步骤视图、产物抽屉；明暗主题</td></tr>
+<tr><td>参考实现</td><td><code>versions/v2-knowledge/reference/</code></td><td>v1 reference + v2 后端、迁移 002、前端、测试</td></tr>
+<tr><td>架构文档</td><td><code>docs/architecture-v2.html</code></td><td>本文</td></tr>
+<tr><td>UI 规范</td><td><code>docs/ui-spec.md</code></td><td>设计令牌、组件、页面规则、禁止项</td></tr>
+</table></div>
+
+<h3>8.3 版本路线</h3>
+<p>v2.0 只在 v1.0 的骨架上加模块，不改 v1.0 的接口契约；后续版本将从已确认的规格包创建分支和受控变更。</p>
+<div class="table-wrap"><table>
+<tr><th>版本</th><th>新增模块</th><th>落在哪一层</th></tr>
+<tr><td>v1.0</td><td>项目、需求、运行、成员校验，最小 Harness（含 4 个工具），交付循环状态机，研发助理，DeepSeek API 路线</td><td>全部四层的最小版本</td></tr>
+<tr><td>v2.0</td><td>知识导入与检索（pgvector）、引用与知识缺口、评估样例、规格包与版本锁定、分析 → 设计 → 评审顺序工作流、rag_query 只读工具</td><td>API + Worker + PostgreSQL（启用 pgvector）</td></tr>
+</table></div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v2.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

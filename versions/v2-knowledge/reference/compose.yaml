@@ -1,0 +1,61 @@
+name: shipcycle-v2
+
+# POSTGRES_PASSWORD comes from .env (compose reads it automatically for ${...} interpolation)
+x-backend: &backend
+  build: .
+  env_file: .env
+  environment:
+    DB_HOST: postgres
+    DB_USER: shipcycle
+    DB_NAME: shipcycle
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    KNOWLEDGE_DIR: /app/knowledge
+  volumes:
+    - workspaces:/data/workspaces
+    - ../../../shared/sample-repo:/app/sample-repo:ro
+    - ../../../shared/knowledge:/app/knowledge:ro
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: shipcycle
+      POSTGRES_DB: shipcycle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shipcycle"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && python -m shipcycle.seed && uvicorn shipcycle.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *backend
+    command: rq worker runs --url redis://redis:6379/0
+
+  web:
+    build: ./web
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  workspaces:
