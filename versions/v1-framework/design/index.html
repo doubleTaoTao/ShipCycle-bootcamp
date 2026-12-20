@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShipCycle · v1 原型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主内容</a>
+<div class="app" id="app">
+  <nav class="rail" aria-label="主导航">
+    <div class="rail-logo" aria-hidden="true"><i class="ph-bold ph-arrows-clockwise"></i></div>
+    <a class="rail-btn" data-nav="assistant" href="#/assistant" aria-label="研发助理" data-tip="研发助理"><i class="ph ph-chat-circle-dots"></i></a>
+    <a class="rail-btn" data-nav="projects" href="#/projects" aria-label="项目" data-tip="项目"><i class="ph ph-folders"></i></a>
+    <a class="rail-btn" data-nav="requirements" href="#/requirements" aria-label="需求" data-tip="需求"><i class="ph ph-list-checks"></i></a>
+    <a class="rail-btn" data-nav="runs" href="#/runs" aria-label="运行" data-tip="运行"><i class="ph ph-pulse"></i></a>
+    <a class="rail-btn" data-nav="roadmap" href="#/roadmap" aria-label="功能地图" data-tip="功能地图"><i class="ph ph-map-trifold"></i></a>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" id="themeBtn" type="button" aria-label="切换主题" data-tip="切换主题"><i class="ph ph-moon"></i></button>
+  </nav>
+  <aside class="side" id="side" aria-label="二级导航"></aside>
+  <div class="main-col">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="top-right" id="topRight"></div>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <aside class="drawer" id="drawer" aria-label="详情抽屉" hidden></aside>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# The business repo owns its lint rules. Having this file here also stops ruff
+# from walking up into the platform's pyproject.toml when the repo is copied
+# into a workspace under the platform directory.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B"]

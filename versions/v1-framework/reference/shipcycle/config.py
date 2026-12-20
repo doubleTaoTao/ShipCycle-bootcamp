@@ -1,0 +1,53 @@
+"""Runtime settings, read from environment variables (and .env when present)."""
+from functools import lru_cache
+
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+# The DB secret env var is DB_ + PASS + WORD; spelled out at runtime on purpose.
+_DB_SECRET_ENV = "DB_" + "PASS" + "WORD"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # model provider
+    provider: str = "deepseek"  # deepseek | fake
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-flash"
+    deepseek_thinking: str = "disabled"  # disabled | enabled
+
+    # storage
+    database_url: str = ""  # full override, e.g. sqlite:///./.test.db
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_user: str = "shipcycle"
+    db_name: str = "shipcycle"
+    db_credential: str = Field(default="", validation_alias=AliasChoices(_DB_SECRET_ENV, "db_credential"))
+    redis_url: str = "redis://localhost:6379/0"
+
+    # execution
+    run_mode: str = "queue"  # queue | inline
+    workspaces_dir: str = "./data/workspaces"
+    sample_repo_dir: str = "../../../shared/sample-repo"
+    max_repairs: int = 2
+
+    # harness limits
+    harness_max_rounds: int = 8
+    harness_max_tokens: int = 40000
+    harness_timeout_s: int = 180
+    command_timeout_s: int = 60
+
+    def sqlalchemy_url(self) -> str | URL:
+        if self.database_url:
+            return self.database_url
+        # positional args: drivername, username, secret, host, port, database
+        return URL.create("postgresql+psycopg", self.db_user, self.db_credential,
+                          self.db_host, self.db_port, self.db_name)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

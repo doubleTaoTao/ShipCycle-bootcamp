@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+.note{border-left:3px solid var(--brand);background:var(--brand-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:14px}
+.preview-box{border:1px solid var(--done-line);background:var(--done-soft);border-radius:6px;padding:14px 18px}
+.preview-box h3{color:var(--done);margin-top:0}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--brand);background:var(--brand-soft)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--brand-soft);stroke:var(--brand)}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ln-ret{stroke:var(--line-strong);stroke-width:1.2;fill:none;stroke-dasharray:4 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.life{stroke:var(--line);stroke-dasharray:3 5}
+.act{fill:var(--brand-soft);stroke:var(--brand)}
+.act-n{fill:var(--zone-mid);stroke:var(--line-strong)}
+.frag{fill:none;stroke:var(--line-strong)}
+.frag-tab{fill:var(--zone-mid);stroke:var(--line-strong)}
+.t-frag{font:600 11px var(--font-mono);fill:var(--muted)}
+.t-guard{font:11.5px var(--font-mono);fill:var(--muted)}
+.num-c{fill:var(--brand)}
+.num-t{font:600 10.5px var(--font-ui);fill:var(--surface)}
+.note{fill:var(--zone-low);stroke:var(--zone-low-line)}
+.halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+/* side nav */
+.sidenav{position:fixed;right:12px;top:80px;width:140px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 目标与术语</a>
+  <a href="#s2">2 分层架构</a>
+  <a href="#s3">3 核心组件</a>
+  <a href="#s4">4 关键设计</a>
+  <a href="#s5">5 关键时序</a>
+  <a href="#s6">6 部署</a>
+  <a href="#s7">7 演进路线</a>
+</nav>
+<main class="page">
+
+<!-- intro -->
+<header class="prose">
+<p class="eyebrow">ShipCycle · v1.0 · 框架搭建</p>
+<h1>ShipCycle 技术架构 · v1.0</h1>
+<p class="lede">ShipCycle 是一个企业级 AI 研发效能平台 MVP。平台把需求、AI 运行、模型调用、工具调用和验证结果放进同一套记录，AI 产出的每一项改动都能追溯到需求、输入、证据和责任人。本文描述 v1.0 完整交付的架构；后续版本在同一骨架上增量扩展，不推翻已有结构。</p>
+</header>
+
+<!-- s1 -->
+<section class="prose" id="s1">
+<h2>1 设计目标与术语</h2>
+<h3>1.1 设计目标</h3>
+<ol>
+<li><b>每一次 AI 行为都是一次运行（Run）。</b>聊天回复、需求澄清和代码任务走同一个 Runner 接口，统一记录模型调用、工具调用和事件。后续接入观测与审计时都不需要返工。</li>
+<li><b>两层循环分开建模。</b>Harness 层负责「模型 → 工具 → 回填」的工具调用循环，靠轮数、Token 和超时停止；平台层负责「执行 → 验证 → 反馈 → 限次修复」的交付循环，由验证结果和修复上限决定继续、转评审还是转人工。</li>
+<li><b>权限从第一版开始生效。</b>项目内的所有资源都要先过成员校验，非成员一律返回 403，运行列表按成员关系过滤。</li>
+<li><b>模型和执行器可以替换。</b>模型通过 Provider Adapter 接入，当前提供 DeepSeek（OpenAI 兼容协议）；另有 FakeProvider 只给离线测试测试用。执行器通过 Runner 接口接入，当前主线是 DeepSeek API + 平台内置 Harness，后续可替换为 CLI 执行器。</li>
+<li><b>拿不到的数据如实标为未知。</b>供应商没有返回 Token 用量时记为空，界面显示「未知」，不填 0。</li>
+</ol>
+<h3>1.2 术语</h3>
+<div class="table-wrap"><table>
+<tr><th>术语</th><th>含义</th></tr>
+<tr><td>项目 Project</td><td>一条产品线的工作空间，例如 <code>PAY</code>。成员分为 owner、maintainer、developer、viewer 四种角色</td></tr>
+<tr><td>需求 Requirement</td><td>一句话需求，经 AI 澄清和人工采纳后得到用户故事、验收标准和任务。编号形如 <code>PAY-12</code></td></tr>
+<tr><td>运行 Run</td><td>一次 AI 行为的完整记录，类型有 <code>chat</code>、<code>clarify</code>、<code>code</code> 三种。编号形如 <code>PAY-R-7</code></td></tr>
+<tr><td>交付循环 Cycle</td><td>代码类运行中的一轮「执行 → 验证 → 决策」。每轮单独保存输入、diff、验证结果和停止原因</td></tr>
+<tr><td>Harness</td><td>平台内置的智能体外壳（API 路线），负责组装上下文、运行工具循环、挂 hook 点，并在满足条件时停止</td></tr>
+<tr><td>Runner</td><td>执行器适配接口。平台只依赖这个接口，不关心底层是 DeepSeek + Harness 还是 Codex CLI / dsh</td></tr>
+<tr><td>研发助理 Assistant</td><td>聊天式的工作入口，通过工具调用来登记需求、澄清需求和发起运行</td></tr>
+<tr><td>三关验证</td><td>依次做输出结构校验（Pydantic）、静态检查（ruff）和测试（pytest）。澄清类运行只做第一关</td></tr>
+<tr><td>隔离工作区 Workspace</td><td>为每个运行单独复制的一份示例仓库。命令走白名单并有超时限制；后续可换成受限容器</td></tr>
+</table></div>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose"><h2>2 分层架构</h2>
+<h3>2.1 三层的分工</h3>
+<p><b>平台层</b>（工作台 + API 控制面）管业务状态：项目、需求、成员、运行记录和事件。它只负责受理请求和查询，不在请求线程里跑耗时的 AI 任务。</p>
+<p><b>执行层</b>（RQ Worker）从队列取出运行，驱动交付循环状态机。每一轮调用 Harness 跑工具循环，再执行三关验证，把每一步结果写回 PostgreSQL。</p>
+<p><b>隔离工作区</b>按不可信对待：里面执行的是模型生成的补丁和命令，只能访问自己的目录，命令必须命中白名单并受超时约束，不持有数据库凭据和模型 Key。</p>
+<h3>2.2 分层架构图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 420" role="img" aria-label="分层架构">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-hi" x="20" y="20" width="700" height="380" rx="4"/>
+<text class="t-zone" x="36" y="40">平台 · 可信区</text>
+<rect class="box" x="40" y="52" width="660" height="58" rx="2"/>
+<text class="t-b" x="370" y="77" text-anchor="middle">前端工作台 · React + TS</text>
+<text class="t-s" x="370" y="97" text-anchor="middle">研发助理 · 项目 · 需求 · 运行 · 功能地图</text>
+<rect class="box-new" x="40" y="140" width="260" height="110" rx="2"/>
+<text class="t-b t-brand" x="170" y="168" text-anchor="middle">API 控制面 · FastAPI</text>
+<text class="t-s" x="170" y="192" text-anchor="middle">项目 / 需求 / 运行 / 会话</text>
+<text class="t-s" x="170" y="212" text-anchor="middle">成员校验 require_member</text>
+<text class="t-s" x="170" y="232" text-anchor="middle">SSE 事件流</text>
+<rect class="box" x="320" y="140" width="100" height="110" rx="2"/>
+<text class="t-b" x="370" y="185" text-anchor="middle">Redis</text>
+<text class="t-s" x="370" y="207" text-anchor="middle">RQ 队列</text>
+<rect class="box-new" x="440" y="140" width="260" height="110" rx="2"/>
+<text class="t-b t-brand" x="570" y="168" text-anchor="middle">执行层 · RQ Worker</text>
+<text class="t-s" x="570" y="192" text-anchor="middle">交付循环状态机（Cycle）</text>
+<text class="t-s" x="570" y="212" text-anchor="middle">Harness 工具循环 · hooks</text>
+<text class="t-s" x="570" y="232" text-anchor="middle">Runner / Provider 适配器</text>
+<rect class="box" x="40" y="290" width="660" height="90" rx="2"/>
+<text class="t-b" x="370" y="322" text-anchor="middle">PostgreSQL 16（含 pgvector，后续启用）</text>
+<text class="t-m" x="370" y="346" text-anchor="middle">projects · requirements · runs · run_cycles · model_calls · tool_calls · events</text>
+<text class="t-s" x="370" y="366" text-anchor="middle">所有记录挂 run_id 与 trace_id</text>
+<path class="ln" d="M170 110 V136" marker-end="url(#ah)"/>
+<path class="ln" d="M300 195 H316" marker-end="url(#ah)"/>
+<path class="ln" d="M420 195 H436" marker-end="url(#ah)"/>
+<path class="ln" d="M170 250 V286" marker-end="url(#ah)"/>
+<path class="ln" d="M570 250 V286" marker-end="url(#ah)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="110" rx="4"/>
+<text class="t-zone" x="756" y="40">外部 · 模型供应商</text>
+<rect class="box" x="760" y="52" width="200" height="60" rx="2"/>
+<text class="t-b" x="860" y="78" text-anchor="middle">DeepSeek API</text>
+<text class="t-s" x="860" y="98" text-anchor="middle">OpenAI 兼容协议</text>
+<rect class="zone-low" x="740" y="150" width="240" height="250" rx="4"/>
+<text class="t-zone t-warn" x="756" y="170">隔离工作区 · 不可信</text>
+<rect class="box" x="760" y="185" width="200" height="190" rx="2"/>
+<text class="t-b" x="860" y="215" text-anchor="middle">run-xxxx/</text>
+<text class="t-s" x="860" y="240" text-anchor="middle">示例仓库副本</text>
+<text class="t-s" x="860" y="262" text-anchor="middle">命令白名单 + 超时</text>
+<text class="t-s" x="860" y="284" text-anchor="middle">ruff · pytest</text>
+<text class="t-s" x="860" y="306" text-anchor="middle">无 DB 凭据 / 无模型 Key</text>
+<text class="t-m" x="860" y="340" text-anchor="middle">后续可换受限容器</text>
+<path class="ln-brand" d="M700 160 H722 V82 H756" marker-end="url(#ahb)"/>
+<path class="ln-warm" d="M700 225 H756" marker-end="url(#ahw)"/>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v1 核心实现</span><span><i class="sw sw--hi"></i>可信区</span><span><i class="sw sw--low"></i>不可信区</span><span>实线：同步调用 · 青色：模型调用 · 橙色虚线：工作区内执行</span></div>
+<figcaption>图 1 分层架构。API 只受理请求并投递运行，真正的执行在 Worker 里完成；模型 Key 只在 Worker 进程内，隔离工作区拿不到任何凭据。设置 <code>RUN_MODE=inline</code> 时 Worker 逻辑在 API 进程内同步执行，不依赖 Redis。</figcaption></figure>
+</section>
+
+<!-- s3 -->
+<section class="prose" id="s3">
+<h2>3 核心组件</h2>
+<p>后端按"领域路由 + 领域仓储 + 引擎 / 执行器分离"来组织。每个领域有自己的路由和仓储，跨领域协作通过显式依赖注入完成，不允许循环依赖。</p>
+<div class="table-wrap"><table>
+<tr><th>组件</th><th>职责</th><th>实现要点</th><th>目录</th></tr>
+<tr><td>工作台</td><td>五个页面，用 SSE 订阅运行事件</td><td>研发助理、项目、需求、运行、功能地图；卡片式二级侧栏；SSE 实时订阅状态变化</td><td><code>web/</code></td></tr>
+<tr><td>API 路由</td><td>项目、需求、运行、会话接口，返回统一的错误结构</td><td>CRUD 完整；<code>/api/v1</code> 前缀；统一 <code>{"error":{"code","message"}}</code> 结构</td><td><code>api/routers/</code></td></tr>
+<tr><td>成员校验</td><td><code>require_member(project, min_role)</code>，非成员返回 403</td><td><span class="tag--done">已实现</span> 非成员返回 403；运行列表按成员关系过滤；角色层级 owner &gt; maintainer &gt; developer &gt; viewer</td><td><code>api/deps.py</code></td></tr>
+<tr><td>领域仓储</td><td>每个领域一个 Repo，只持有数据库会话</td><td>每个领域独立 Repo，只持有 Session，不跨领域调用；SQLAlchemy 2 异步兼容</td><td><code>store/</code></td></tr>
+<tr><td>交付循环引擎</td><td>Cycle 状态机，负责状态转移、修复上限和转人工判断</td><td><span class="tag--done">已实现</span> 10 个状态、5 个终态；显式转移白名单 <code>TRANSITIONS</code>；<code>decide()</code> 判断 repair / review / handoff</td><td><code>engine/cycle.py</code></td></tr>
+<tr><td>Harness</td><td>组装上下文、跑工具循环、执行四种停止条件</td><td><span class="tag--done">已实现</span> <code>run_harness(provider, messages, tools, ws, limits)</code>；停止条件：completed / max_rounds / max_tokens / timeout；<code>Recorder</code> 协议记录每轮</td><td><code>harness/loop.py</code></td></tr>
+<tr><td>Hook 点</td><td><code>pre_tool</code> 做白名单拦截，<code>post_tool</code> 回填结果并记录</td><td><span class="tag--done">已实现</span> <code>pre_tool</code> 校验白名单和参数合法性；<code>post_tool</code> 截断超长输出并记录 <code>ToolRecord</code></td><td><code>harness/hooks.py</code></td></tr>
+<tr><td>Harness 工具</td><td>list_files / read_file / write_file / run_command，每次 code 运行注入</td><td><span class="tag--done">已实现</span> 4 个工具；<code>make_code_tools(timeout)</code> 返回 <code>dict[str, ToolSpec]</code>；chat/clarify 运行不走此工具集</td><td><code>harness/tools.py</code></td></tr>
+<tr><td>澄清校验</td><td>用 Pydantic 校验模型输出的用户故事、验收标准和任务</td><td><span class="tag--done">已实现</span> <code>validate_clarification()</code>；字段级错误返回；未通过时 accept-clarification 返回 409</td><td><code>domain/clarify.py</code></td></tr>
+<tr><td>Provider 适配器</td><td>DeepSeek（OpenAI 兼容协议）；FakeProvider 只给离线测试用</td><td><span class="tag--done">已实现</span> <code>DeepSeekProvider</code> 显式禁用 thinking；<code>raw_message</code> 保留多轮工具调用的 reasoning_content；FakeProvider 预设脚本回复</td><td><code>runners/providers/</code></td></tr>
+<tr><td>Worker</td><td>RQ 消费者，<code>RUN_MODE=inline</code> 时在 API 进程内同步执行</td><td><span class="tag--done">已实现</span> <code>execute_run(run_id)</code> 单一入口；<code>queue</code> 模式走 RQ；<code>inline</code> 模式同步执行不依赖 Redis</td><td><code>worker/</code></td></tr>
+<tr><td>工作区</td><td>为每个运行复制仓库，执行命令时走白名单并限制超时</td><td><span class="tag--done">已实现</span> <code>Workspace.create()</code>；命令白名单 ruff / pytest；超时；<code>diff()</code>；不持有 DB 凭据和模型 Key</td><td><code>runners/workspace.py</code></td></tr>
+</table></div>
+</section>
+
+<!-- s4 -->
+<section id="s4">
+<div class="prose"><h2>4 关键设计</h2>
+<h3>4.1 两层循环</h3>
+<p><b>工具调用循环</b>在一轮 Cycle 内部由 Harness 驱动：组装上下文 → 调用模型 → 模型请求工具时先过 <code>pre_tool</code> 白名单 → 执行工具 → <code>post_tool</code> 回填结果 → 再调用模型。停止条件四种：模型不再调用工具（正常完成）、轮数达上限、Token 达上限、超时。后三种属于异常停止，停止原因写入本轮 Cycle 交给外层决策。</p>
+<p><b>交付验证循环</b>在平台层由引擎驱动。每轮结束后执行三关验证：全部通过 → 待评审；有失败且修复次数未达上限 → 把失败信息作为反馈进入下一轮；修复次数用尽、改动越界或涉及高风险操作 → 转人工。任何情况下 AI 都不能自行合并或发布。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 300" role="img" aria-label="交付循环状态机">
+<defs>
+<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="30" y="60" width="140" height="50" rx="2"/><text class="t-b" x="100" y="82" text-anchor="middle">就绪</text><text class="t-m" x="100" y="100" text-anchor="middle">ready</text>
+<rect class="box-new" x="210" y="60" width="140" height="50" rx="2"/><text class="t-b t-brand" x="280" y="82" text-anchor="middle">执行</text><text class="t-m" x="280" y="100" text-anchor="middle">executing</text>
+<text class="t-s" x="280" y="44" text-anchor="middle">内含 Harness 工具调用循环</text>
+<rect class="box-new" x="400" y="60" width="140" height="50" rx="2"/><text class="t-b t-brand" x="470" y="82" text-anchor="middle">验证</text><text class="t-m" x="470" y="100" text-anchor="middle">verifying</text>
+<text class="t-s" x="470" y="44" text-anchor="middle">结构 · ruff · pytest</text>
+<rect class="box" x="620" y="60" width="160" height="50" rx="2"/><text class="t-b" x="700" y="82" text-anchor="middle">待评审</text><text class="t-m" x="700" y="100" text-anchor="middle">awaiting_review</text>
+<rect class="box" x="400" y="190" width="140" height="50" rx="2"/><text class="t-b" x="470" y="212" text-anchor="middle">反馈</text><text class="t-m" x="470" y="230" text-anchor="middle">feedback</text>
+<rect class="box" x="210" y="190" width="140" height="50" rx="2"/><text class="t-b" x="280" y="212" text-anchor="middle">修复</text><text class="t-m" x="280" y="230" text-anchor="middle">repairing</text>
+<rect class="zone-low" x="820" y="190" width="160" height="50" rx="2"/><text class="t-b t-warn" x="900" y="212" text-anchor="middle">转人工</text><text class="t-m" x="900" y="230" text-anchor="middle">handed_off</text>
+<path class="ln" d="M170 85 H206" marker-end="url(#ah2)"/>
+<path class="ln" d="M350 85 H396" marker-end="url(#ah2)"/>
+<path class="ln-brand" d="M540 85 H616" marker-end="url(#ahb2)"/><text class="t-s t-brand" x="578" y="76" text-anchor="middle">全部通过</text>
+<path class="ln" d="M470 110 V186" marker-end="url(#ah2)"/><text class="t-s" x="480" y="153">有失败</text>
+<path class="ln" d="M400 215 H354" marker-end="url(#ah2)"/><text class="t-s" x="377" y="260" text-anchor="middle">修复次数 &lt; 上限</text>
+<path class="ln" d="M280 190 V114" marker-end="url(#ah2)"/><text class="t-s" x="290" y="153">带反馈重新执行</text>
+<path class="ln-warm" d="M540 215 H816" marker-end="url(#ahw2)"/><text class="t-s t-warn" x="678" y="206" text-anchor="middle">修复用尽 / 越界 / 高风险</text>
+<text class="t-s" x="30" y="290">任意状态 → 已取消 cancelled；运行异常 → 失败 failed。每次状态变化写一条 run.state_changed 事件并附原因。</text>
+</svg></div>
+<figcaption>图 2 交付循环状态机。青色部分是每一轮 Cycle 的主体；修复是有上限的，超出边界时一律停下来交给人。</figcaption></figure>
+<div class="prose">
+<h3>4.2 权限与开发身份</h3>
+<p>当前不做登录页。请求通过 <code>X-Dev-User</code> 头携带当前身份，工作台右上角可以切换。后端照常经过 <code>require_member</code> 校验，非成员访问项目内资源返回 403，运行列表按成员关系过滤。接入正式鉴权时只替换身份解析这一层，权限依赖和各路由不用改。</p>
+<h3>4.3 统一编号与关联</h3>
+<p>内部 ID 采用「类型前缀 + ULID」，例如 <code>run_01J…</code>；面向人的编号按项目自增，例如 <code>PAY-12</code>、<code>PAY-R-7</code>。每个运行生成一个 32 位十六进制的 <code>trace_id</code>，模型调用、工具调用和事件都挂在 <code>run_id</code> 与 <code>trace_id</code> 上。接入 OpenTelemetry 时可以直接沿用，不需要迁移数据。</p>
+<h3>4.4 执行模式</h3>
+<div class="table-wrap"><table>
+<tr><th>RUN_MODE</th><th>执行位置</th><th>适用场景</th></tr>
+<tr><td><code>queue</code>（默认）</td><td>API 投递到 Redis，RQ Worker 执行，状态写回 PostgreSQL</td><td>本地演示、测试脚本</td></tr>
+<tr><td><code>inline</code></td><td>API 进程内同步执行，不依赖 Redis</td><td>单元测试、学员环境排障</td></tr>
+</table></div>
+<h3>4.5 模型接入与凭据</h3>
+<p>DeepSeek 通过 OpenAI 兼容协议接入，Base URL 和 Key 只从环境变量读取（<code>DEEPSEEK_BASE_URL</code>、<code>DEEPSEEK_API_KEY</code>）。仓库只提交 <code>.env.example</code>，<code>.env</code> 不进版本控制。Key 只加载在 Worker 进程里，隔离工作区拿不到。FakeProvider 只在 <code>make test</code> 中使用，保证离线测试结果稳定。</p>
+</div>
+</section>
+
+<!-- s5 -->
+<section id="s5">
+<div class="prose"><h2>5 关键时序</h2>
+<h3>5.1 一次代码运行</h3>
+<p>以「给退款接口补金额上限校验」为例：工作台发起运行后立即拿到运行编号，执行在 Worker 里异步完成，每一步结果先写入 PostgreSQL，再通过 SSE 推回工作台。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 520" role="img" aria-label="一次代码运行时序">
+<defs>
+<marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="30" y="20" width="100" height="36" rx="2"/><text class="t-b" x="80" y="43" text-anchor="middle">工作台</text>
+<rect class="box-new" x="170" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="220" y="43" text-anchor="middle">API</text>
+<rect class="box" x="310" y="20" width="100" height="36" rx="2"/><text class="t-b" x="360" y="43" text-anchor="middle">Redis</text>
+<rect class="box-new" x="450" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="500" y="43" text-anchor="middle">Worker</text>
+<rect class="box" x="590" y="20" width="100" height="36" rx="2"/><text class="t-b" x="640" y="43" text-anchor="middle">DeepSeek</text>
+<rect class="zone-low" x="730" y="20" width="100" height="36" rx="2"/><text class="t-b t-warn" x="780" y="43" text-anchor="middle">工作区</text>
+<rect class="box" x="870" y="20" width="100" height="36" rx="2"/><text class="t-b" x="920" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M80 56 V500 M220 56 V500 M360 56 V500 M500 56 V500 M640 56 V500 M780 56 V500 M920 56 V500"/>
+<text class="t-s" x="150" y="94" text-anchor="middle">① POST /runs</text>
+<path class="ln" d="M80 100 H216" marker-end="url(#ah3)"/>
+<text class="t-s" x="570" y="134" text-anchor="middle">② 写入 run（ready）+ trace_id · 成员校验已通过</text>
+<path class="ln" d="M220 140 H916" marker-end="url(#ah3)"/>
+<text class="t-s" x="290" y="174" text-anchor="middle">③ 投递任务</text>
+<path class="ln" d="M220 180 H356" marker-end="url(#ah3)"/>
+<text class="t-s" x="150" y="214" text-anchor="middle">④ 202 · PAY-R-7</text>
+<path class="ln-ret" d="M220 220 H84" marker-end="url(#ah3)"/>
+<text class="t-s" x="430" y="254" text-anchor="middle">⑤ 取出任务</text>
+<path class="ln" d="M360 260 H496" marker-end="url(#ah3)"/>
+<rect x="440" y="276" width="530" height="150" rx="4" fill="none" stroke="var(--brand-line)" stroke-dasharray="4 4"/>
+<text class="t-m" x="452" y="294">loop · 每轮 Cycle，最多 1 + max_repairs 轮</text>
+<text class="t-s t-brand" x="570" y="318" text-anchor="middle">⑥ 模型调用（工具循环）</text>
+<path class="ln-brand" d="M500 324 H636" marker-end="url(#ahb3)"/>
+<text class="t-s t-warn" x="640" y="358" text-anchor="middle">⑦ apply_patch · ruff · pytest（白名单 + 超时）</text>
+<path class="ln-warm" d="M500 364 H776" marker-end="url(#ahw3)"/>
+<text class="t-s" x="710" y="398" text-anchor="middle">⑧ 写入 cycle · model_calls · tool_calls · events</text>
+<path class="ln" d="M500 404 H916" marker-end="url(#ah3)"/>
+<text class="t-s" x="570" y="454" text-anchor="middle">⑨ 读取新事件</text>
+<path class="ln-ret" d="M920 460 H224" marker-end="url(#ah3)"/>
+<text class="t-s" x="150" y="484" text-anchor="middle">⑩ SSE run.state_changed</text>
+<path class="ln-ret" d="M220 490 H84" marker-end="url(#ah3)"/>
+</svg></div>
+<div class="legend"><span>青色：模型调用 · 橙色虚线：工作区内执行 · 灰色虚线：返回或推送</span></div>
+<figcaption>图 3 一次代码运行的时序。API 不等待执行结果，④ 就返回；虚线框内是交付循环，每轮结束按三关验证结果决定修复、转评审或转人工。</figcaption></figure>
+
+<div class="prose"><h3>5.2 研发助理一轮对话</h3>
+<p>用户说一句需求，研发助理在同一个 Harness 工具循环里调用 <code>create_requirement</code> 登记需求。工具在 Worker 内以发起人身份执行，先过 <code>pre_tool</code> 和成员角色校验；回复完成后助理消息与运行卡一起写回会话。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 650" role="img" aria-label="研发助理一轮对话时序">
+<defs>
+<marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="40" y="20" width="100" height="36" rx="2"/><text class="t-b" x="90" y="43" text-anchor="middle">工作台</text>
+<rect class="box-new" x="210" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="260" y="43" text-anchor="middle">API</text>
+<rect class="box-new" x="380" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="430" y="43" text-anchor="middle">Worker</text>
+<rect class="box" x="550" y="20" width="100" height="36" rx="2"/><text class="t-b" x="600" y="43" text-anchor="middle">DeepSeek</text>
+<rect class="box" x="720" y="20" width="100" height="36" rx="2"/><text class="t-b" x="770" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M90 56 V600 M260 56 V600 M430 56 V600 M600 56 V600 M770 56 V600"/>
+<rect class="act" x="255" y="90" width="10" height="130"/>
+<rect class="act" x="425" y="200" width="10" height="320"/>
+<rect class="act-n" x="595" y="266" width="10" height="48"/>
+<rect class="act-n" x="595" y="412" width="10" height="44"/>
+<rect class="act" x="255" y="530" width="10" height="46"/>
+<path class="ln" d="M90 100 H251" marker-end="url(#ah5)"/><circle class="num-c" cx="104" cy="88" r="8"/><text class="num-t" x="104" y="92" text-anchor="middle">1</text><text class="t-s halo" x="118" y="92">POST /sessions/{id}/messages</text>
+<path class="ln" d="M265 135 H766" marker-end="url(#ah5)"/><circle class="num-c" cx="280" cy="123" r="8"/><text class="num-t" x="280" y="127" text-anchor="middle">2</text><text class="t-s halo" x="294" y="127">写入用户消息 + chat 运行（ready）· 成员校验已通过</text>
+<path class="ln-ret" d="M255 170 H94" marker-end="url(#ah5)"/><circle class="num-c" cx="104" cy="158" r="8"/><text class="num-t" x="104" y="162" text-anchor="middle">3</text><text class="t-s halo" x="118" y="162">202 · 运行编号</text>
+<path class="ln" d="M265 210 H421" marker-end="url(#ah5)"/><circle class="num-c" cx="280" cy="198" r="8"/><text class="num-t" x="280" y="202" text-anchor="middle">4</text><text class="t-s halo" x="294" y="202">投递运行（经 RQ）</text>
+<rect class="frag" x="400" y="235" width="420" height="235" rx="3"/>
+<path class="frag-tab" d="M400 235 H560 V249 L552 257 H400 Z"/><text class="t-frag" x="408" y="250">loop · 工具循环 ≤ 6 轮</text>
+<path class="ln-brand" d="M435 275 H591" marker-end="url(#ahb5)"/><circle class="num-c" cx="450" cy="263" r="8"/><text class="num-t" x="450" y="267" text-anchor="middle">5</text><text class="t-s t-brand halo" x="464" y="267">messages + tools</text>
+<path class="ln-ret" d="M595 310 H439" marker-end="url(#ah5)"/><circle class="num-c" cx="450" cy="298" r="8"/><text class="num-t" x="450" y="302" text-anchor="middle">6</text><text class="t-s halo" x="464" y="302">tool_calls: create_requirement</text>
+<path class="ln" d="M435 333 H470 V353 H439" marker-end="url(#ah5)"/><circle class="num-c" cx="484" cy="343" r="8"/><text class="num-t" x="484" y="347" text-anchor="middle">7</text><text class="t-s halo" x="498" y="347">pre_tool · 角色 ≥ developer</text>
+<path class="ln" d="M435 385 H766" marker-end="url(#ah5)"/><circle class="num-c" cx="450" cy="373" r="8"/><text class="num-t" x="450" y="377" text-anchor="middle">8</text><text class="t-s halo" x="464" y="377">写入 requirement · tool_call · event</text>
+<path class="ln-brand" d="M435 420 H591" marker-end="url(#ahb5)"/><circle class="num-c" cx="450" cy="408" r="8"/><text class="num-t" x="450" y="412" text-anchor="middle">9</text><text class="t-s t-brand halo" x="464" y="412">回填 role=tool</text>
+<path class="ln-ret" d="M595 452 H439" marker-end="url(#ah5)"/><circle class="num-c" cx="450" cy="440" r="8"/><text class="num-t" x="450" y="444" text-anchor="middle">10</text><text class="t-s halo" x="464" y="444">无 tool_calls → 最终回复</text>
+<path class="ln" d="M435 505 H766" marker-end="url(#ah5)"/><circle class="num-c" cx="450" cy="493" r="8"/><text class="num-t" x="450" y="497" text-anchor="middle">11</text><text class="t-s halo" x="464" y="497">写入助理消息 · 运行 → succeeded</text>
+<path class="ln-ret" d="M770 540 H269" marker-end="url(#ah5)"/><circle class="num-c" cx="750" cy="528" r="8"/><text class="num-t" x="750" y="532" text-anchor="middle">12</text><text class="t-s halo" x="736" y="532" text-anchor="end">读取新事件</text>
+<path class="ln-ret" d="M255 570 H94" marker-end="url(#ah5)"/><circle class="num-c" cx="104" cy="558" r="8"/><text class="num-t" x="104" y="562" text-anchor="middle">13</text><text class="t-s halo" x="118" y="562">SSE → 刷新会话与运行卡</text>
+<rect class="note" x="840" y="235" width="145" height="118" rx="2"/>
+<text class="t-s" x="850" y="256">工具在 Worker 内</text><text class="t-s" x="850" y="274">以发起人身份执行</text><text class="t-s" x="850" y="300">停止条件：</text><text class="t-s" x="850" y="318">无工具调用 / 轮数</text><text class="t-s" x="850" y="336">Token / 超时</text>
+<g>
+<rect class="box" x="40" y="600" width="100" height="32" rx="2"/><text class="t-b" x="90" y="621" text-anchor="middle">工作台</text>
+<rect class="box-new" x="210" y="600" width="100" height="32" rx="2"/><text class="t-b t-brand" x="260" y="621" text-anchor="middle">API</text>
+<rect class="box-new" x="380" y="600" width="100" height="32" rx="2"/><text class="t-b t-brand" x="430" y="621" text-anchor="middle">Worker</text>
+<rect class="box" x="550" y="600" width="100" height="32" rx="2"/><text class="t-b" x="600" y="621" text-anchor="middle">DeepSeek</text>
+<rect class="box" x="720" y="600" width="100" height="32" rx="2"/><text class="t-b" x="770" y="621" text-anchor="middle">PostgreSQL</text>
+</g>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>激活条：参与者正在处理</span><span>实线：调用 · 青色：模型调用 · 虚线：返回或推送</span></div>
+<figcaption>图 4 研发助理一轮对话。每轮回复都是一次 chat 运行，可在运行页追溯。</figcaption></figure>
+
+<div class="prose"><h3>5.3 需求澄清与人工采纳</h3>
+<p>AI 澄清只产出草稿：输出先过结构校验，通过后由研发人员逐条勾选并采纳，验收标准和任务才正式落库。未通过校验的结果不能被采纳。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 720" role="img" aria-label="需求澄清时序">
+<defs>
+<marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="40" y="20" width="100" height="36" rx="2"/><text class="t-b" x="90" y="43" text-anchor="middle">研发人员</text>
+<rect class="box-new" x="210" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="260" y="43" text-anchor="middle">API</text>
+<rect class="box-new" x="380" y="20" width="100" height="36" rx="2"/><text class="t-b t-brand" x="430" y="43" text-anchor="middle">Worker</text>
+<rect class="box" x="550" y="20" width="100" height="36" rx="2"/><text class="t-b" x="600" y="43" text-anchor="middle">DeepSeek</text>
+<rect class="box" x="720" y="20" width="100" height="36" rx="2"/><text class="t-b" x="770" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M90 56 V670 M260 56 V670 M430 56 V670 M600 56 V670 M770 56 V670"/>
+<rect class="act" x="255" y="90" width="10" height="130"/>
+<rect class="act" x="425" y="200" width="10" height="262"/>
+<rect class="act-n" x="595" y="244" width="10" height="46"/>
+<rect class="act" x="255" y="485" width="10" height="18"/>
+<rect class="act-n" x="85" y="510" width="10" height="40"/>
+<rect class="act" x="255" y="565" width="10" height="86"/>
+<path class="ln" d="M90 100 H251" marker-end="url(#ah6)"/><circle class="num-c" cx="104" cy="88" r="8"/><text class="num-t" x="104" y="92" text-anchor="middle">1</text><text class="t-s halo" x="118" y="92">POST /requirements/{id}/clarify</text>
+<path class="ln" d="M265 135 H766" marker-end="url(#ah6)"/><circle class="num-c" cx="280" cy="123" r="8"/><text class="num-t" x="280" y="127" text-anchor="middle">2</text><text class="t-s halo" x="294" y="127">创建 clarify 运行（ready）· 角色 ≥ developer</text>
+<path class="ln-ret" d="M255 170 H94" marker-end="url(#ah6)"/><circle class="num-c" cx="104" cy="158" r="8"/><text class="num-t" x="104" y="162" text-anchor="middle">3</text><text class="t-s halo" x="118" y="162">202 · 运行编号</text>
+<path class="ln" d="M265 210 H421" marker-end="url(#ah6)"/><circle class="num-c" cx="280" cy="198" r="8"/><text class="num-t" x="280" y="202" text-anchor="middle">4</text><text class="t-s halo" x="294" y="202">投递运行（经 RQ）</text>
+<path class="ln-brand" d="M435 250 H591" marker-end="url(#ahb6)"/><circle class="num-c" cx="450" cy="238" r="8"/><text class="num-t" x="450" y="242" text-anchor="middle">5</text><text class="t-s t-brand halo" x="464" y="242">单次调用 · json_object</text>
+<path class="ln-ret" d="M595 285 H439" marker-end="url(#ah6)"/><circle class="num-c" cx="450" cy="273" r="8"/><text class="num-t" x="450" y="277" text-anchor="middle">6</text><text class="t-s halo" x="464" y="277">JSON 文本（可能不合法）</text>
+<path class="ln" d="M435 305 H470 V325 H439" marker-end="url(#ah6)"/><circle class="num-c" cx="484" cy="315" r="8"/><text class="num-t" x="484" y="319" text-anchor="middle">7</text><text class="t-s halo" x="498" y="319">validate_clarification</text>
+<rect class="frag" x="400" y="345" width="420" height="115" rx="3"/>
+<path class="frag-tab" d="M400 345 H446 V359 L438 367 H400 Z"/><text class="t-frag" x="410" y="360">alt</text>
+<text class="t-guard" x="456" y="360">[结构校验通过]</text>
+<path class="ln" d="M435 390 H766" marker-end="url(#ah6)"/><circle class="num-c" cx="450" cy="378" r="8"/><text class="num-t" x="450" y="382" text-anchor="middle">8</text><text class="t-s halo" x="464" y="382">写入 output · 运行 → succeeded</text>
+<path class="frag" d="M400 410 H820" stroke-dasharray="5 4"/>
+<text class="t-guard" x="410" y="426">[不通过]</text>
+<path class="ln" d="M435 445 H766" marker-end="url(#ah6)"/><circle class="num-c" cx="450" cy="433" r="8"/><text class="num-t" x="450" y="437" text-anchor="middle">9</text><text class="t-s halo" x="480" y="437">字段级错误 · 运行 → failed</text>
+<path class="ln-ret" d="M255 495 H94" marker-end="url(#ah6)"/><circle class="num-c" cx="104" cy="483" r="8"/><text class="num-t" x="104" y="487" text-anchor="middle">10</text><text class="t-s halo" x="118" y="487">SSE · 澄清结果可见</text>
+<path class="ln" d="M95 520 H130 V540 H99" marker-end="url(#ah6)"/><circle class="num-c" cx="144" cy="530" r="8"/><text class="num-t" x="144" y="534" text-anchor="middle">11</text><text class="t-s halo" x="158" y="534">逐条勾选验收标准与任务</text>
+<path class="ln" d="M90 575 H251" marker-end="url(#ah6)"/><circle class="num-c" cx="104" cy="563" r="8"/><text class="num-t" x="104" y="567" text-anchor="middle">12</text><text class="t-s halo" x="118" y="567">POST accept-clarification</text>
+<path class="ln" d="M265 610 H766" marker-end="url(#ah6)"/><circle class="num-c" cx="280" cy="598" r="8"/><text class="num-t" x="280" y="602" text-anchor="middle">13</text><text class="t-s halo" x="294" y="602">写入用户故事 · 验收标准 · 任务 · clarification_accepted</text>
+<path class="ln-ret" d="M255 645 H94" marker-end="url(#ah6)"/><circle class="num-c" cx="104" cy="633" r="8"/><text class="num-t" x="104" y="637" text-anchor="middle">14</text><text class="t-s halo" x="118" y="637">200 · 需求 → 已澄清</text>
+<rect class="note" x="840" y="345" width="145" height="100" rx="2"/>
+<text class="t-s" x="850" y="366">AI 只产出草稿</text><text class="t-s" x="850" y="384">落库必须人工采纳</text><text class="t-s" x="850" y="410">未通过校验时</text><text class="t-s" x="850" y="428">采纳返回 409</text>
+<g>
+<rect class="box" x="40" y="670" width="100" height="32" rx="2"/><text class="t-b" x="90" y="691" text-anchor="middle">研发人员</text>
+<rect class="box-new" x="210" y="670" width="100" height="32" rx="2"/><text class="t-b t-brand" x="260" y="691" text-anchor="middle">API</text>
+<rect class="box-new" x="380" y="670" width="100" height="32" rx="2"/><text class="t-b t-brand" x="430" y="691" text-anchor="middle">Worker</text>
+<rect class="box" x="550" y="670" width="100" height="32" rx="2"/><text class="t-b" x="600" y="691" text-anchor="middle">DeepSeek</text>
+<rect class="box" x="720" y="670" width="100" height="32" rx="2"/><text class="t-b" x="770" y="691" text-anchor="middle">PostgreSQL</text>
+</g>
+</svg></div>
+<div class="legend"><span>alt：二选一分支 · 方括号内为守卫条件</span></div>
+<figcaption>图 5 需求澄清与人工采纳。澄清是一次 clarify 运行，只做结构校验这一关；采纳这一步不经过模型，由人决定保留哪些条目。</figcaption></figure>
+</section>
+
+<!-- s6 -->
+<section id="s6">
+<div class="prose"><h2>6 部署</h2>
+<p>以 Ubuntu 22.04 / 24.04 加 Docker Compose 为基准环境，一条 <code>docker compose up -d</code> 启动全部服务。数据库和 Redis 只在 Compose 内部网络里暴露端口，对外只开放工作台和 API 两个端口。本地开发可用 SQLite + <code>RUN_MODE=inline</code> 单进程跑通全部路径。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 300" role="img" aria-label="Compose 部署">
+<defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone-mid" x="20" y="20" width="960" height="260" rx="4"/>
+<text class="t-zone" x="36" y="40">docker compose · 网络 shipcycle</text>
+<rect class="box" x="50" y="70" width="160" height="80" rx="2"/><text class="t-b" x="130" y="100" text-anchor="middle">web</text><text class="t-m" x="130" y="122" text-anchor="middle">:5173 → 宿主机</text><text class="t-s" x="130" y="140" text-anchor="middle">React 构建产物</text>
+<rect class="box-new" x="260" y="70" width="160" height="80" rx="2"/><text class="t-b t-brand" x="340" y="100" text-anchor="middle">api</text><text class="t-m" x="340" y="122" text-anchor="middle">:8000 → 宿主机</text><text class="t-s" x="340" y="140" text-anchor="middle">FastAPI · uvicorn</text>
+<rect class="box-new" x="470" y="70" width="160" height="80" rx="2"/><text class="t-b t-brand" x="550" y="100" text-anchor="middle">worker</text><text class="t-m" x="550" y="122" text-anchor="middle">rq worker runs</text><text class="t-s" x="550" y="140" text-anchor="middle">挂载 workspaces 卷</text>
+<rect class="box" x="260" y="190" width="160" height="70" rx="2"/><text class="t-b" x="340" y="218" text-anchor="middle">postgres</text><text class="t-m" x="340" y="240" text-anchor="middle">pgvector/pg16 · 内部</text>
+<rect class="box" x="470" y="190" width="160" height="70" rx="2"/><text class="t-b" x="550" y="218" text-anchor="middle">redis</text><text class="t-m" x="550" y="240" text-anchor="middle">redis:7 · 内部</text>
+<rect class="zone-low" x="700" y="70" width="250" height="190" rx="4"/><text class="t-zone t-warn" x="716" y="92">卷与配置</text>
+<text class="t-m" x="716" y="122">pgdata/        数据库持久化</text>
+<text class="t-m" x="716" y="146">workspaces/    每个运行一个目录</text>
+<text class="t-m" x="716" y="170">.env           本地配置，不入库</text>
+<text class="t-s" x="716" y="200">DEEPSEEK_API_KEY 只注入 worker</text>
+<text class="t-s" x="716" y="222">RUN_MODE 默认 queue</text>
+<path class="ln" d="M210 110 H256" marker-end="url(#ah4)"/>
+<path class="ln" d="M340 150 V186" marker-end="url(#ah4)"/>
+<path class="ln" d="M420 150 L486 186" marker-end="url(#ah4)"/>
+<path class="ln" d="M550 190 V154" marker-end="url(#ah4)"/>
+<path class="ln" d="M480 150 L414 186" marker-end="url(#ah4)"/>
+</svg></div>
+<figcaption>图 6 Compose 部署。web 通过 api 访问后端；api 写 postgres、投递到 redis；worker 从 redis 取任务并写回 postgres。课程只要求单机部署。</figcaption></figure>
+</section>
+
+<!-- s7 -->
+<section class="prose" id="s7">
+<h2>7 版本路线</h2>
+<p>每个版本只在现有骨架上加模块，不改已有接口契约。</p>
+<div class="table-wrap"><table>
+<tr><th>版本</th><th>新增模块</th><th>落在哪一层</th></tr>
+<tr><td>v1.0</td><td>项目、需求、运行、成员校验，最小 Harness（含 4 个工具），交付循环状态机，研发助理，DeepSeek API 路线</td><td>全部四层的最小版本</td></tr>
+</table></div>
+</section>
+
+<!-- end of roadmap -->
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v1.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

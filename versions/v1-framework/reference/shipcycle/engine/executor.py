@@ -1,0 +1,159 @@
+"""execute_run(run_id): the single entry point used by both the RQ worker and inline mode."""
+from shipcycle.config import get_settings
+from shipcycle.domain.clarify import validate_clarification
+from shipcycle.engine import states as S
+from shipcycle.engine.cycle import decide
+from shipcycle.engine.events import set_state
+from shipcycle.engine.recorder import DbRecorder
+from shipcycle.engine.verify import failure_feedback, verify_code
+from shipcycle.harness.loop import Limits, run_harness
+from shipcycle.harness.tools import make_code_tools
+from shipcycle.runners.providers import get_provider
+from shipcycle.runners.providers.base import ProviderError
+from shipcycle.runners.workspace import Workspace
+from shipcycle.store.db import new_session
+from shipcycle.store.tables_runs import Run, RunCycle
+
+CODE_SYSTEM = ("你是一名严谨的后端工程师，在一个 Python 仓库里完成受控的代码任务。\n"
+               "规则：先用 list_files / read_file 了解代码；用 write_file 写入完整文件内容；"
+               "可用 run_command 运行 ruff check 或 python -m pytest 自检；只改与任务相关的文件；"
+               "完成后不再调用工具，用一两句话总结改动。")
+
+CLARIFY_MAX_ATTEMPTS = 2  # one corrective retry; the human still accepts or rejects the result
+
+CLARIFY_SYSTEM = """你是资深需求分析师，负责把业务方的原始需求整理成可交给研发和测试直接使用的规格。
+按以下软件工程规范输出，只输出 json，不要输出任何解释。
+
+一、user_story（字符串）
+- 固定句式：作为<具体角色>，我希望<可观察的能力>，以便<业务价值>。
+- 角色要具体（如“客服专员”“财务对账人员”），不写“用户”；只写一个故事。
+- 满足 INVEST 原则：独立、可协商、有价值、可估算、小、可测试。
+
+二、acceptance_criteria（字符串数组，5~10 条）
+- 每条采用 Gherkin 格式：“【类别】场景名：假如<前置条件>，当<操作>，那么<可验证的结果>”。
+- 每一条都必须同时出现“假如”“当”“那么”三个词，包括数据一致性、可观测类，不能省略任何一个。
+- 类别取值：正常、边界、异常、权限、并发、数据一致性、可观测。必须至少覆盖 正常、边界、异常 三类。
+- 结果必须可验证：写清具体数值、HTTP 状态码、错误码（大写下划线风格）、数据状态变化或日志/事件。
+- 原始需求没说清的地方，按行业常规做出合理假设，并在该条末尾用“（假设：…）”注明，供人工确认。
+
+三、tasks（字符串数组，5~10 条）
+- 每条格式：“[类型] 任务描述（产出物；预估 Nh）”，类型取值：后端、前端、数据、测试、文档、运维。
+- 按实现顺序排列：数据模型/迁移 → 接口与领域逻辑 → 前端 → 测试 → 文档；每条 2~8 小时，可独立评审。
+- 测试任务要对应上面的验收标准类别。
+
+输出示例（仅示意格式，内容必须根据实际需求编写）：
+{"user_story": "作为客服专员，我希望……，以便……",
+ "acceptance_criteria": ["【正常】……：假如……，当……，那么……", "【边界】……：假如……，当……，那么……（假设：……）"],
+ "tasks": ["[数据] ……（迁移脚本；预估 2h）", "[后端] ……（接口与单元测试；预估 4h）"]}"""
+
+
+def _add_tokens(run: Run, p: int | None, c: int | None) -> None:
+    if p is not None:
+        run.prompt_tokens = (run.prompt_tokens or 0) + p
+    if c is not None:
+        run.completion_tokens = (run.completion_tokens or 0) + c
+
+
+def _clarify(s, run: Run, provider) -> None:
+    set_state(s, run, S.EXECUTING, "开始澄清")
+    rec = DbRecorder(s, run, provider.name, provider.model, None)
+    messages = [{"role": "system", "content": CLARIFY_SYSTEM},
+                {"role": "user", "content": f"需求标题：{run.input.get('title', '')}\n"
+                                            f"原始描述：{run.input.get('raw_text', '')}"}]
+    # Same idea as the code cycle: verify, feed the failure back, retry within a fixed budget.
+    for attempt in range(1, CLARIFY_MAX_ATTEMPTS + 1):
+        resp = provider.complete(messages, json_mode=True)
+        rec.model_call(attempt, resp)
+        _add_tokens(run, resp.prompt_tokens, resp.completion_tokens)
+        set_state(s, run, S.VERIFYING, "结构校验" if attempt == 1 else f"第 {attempt} 次结构校验")
+        check = validate_clarification(resp.content or "")
+        run.verification = {"passed": check.ok, "attempts": attempt, "gates": [{"name": "structure",
+                            "status": "pass" if check.ok else "fail", "errors": check.errors}]}
+        if check.ok:
+            run.output = check.clarification.model_dump()
+            note = "" if attempt == 1 else f"（第 {attempt} 次输出）"
+            set_state(s, run, S.SUCCEEDED, f"结构校验通过，等待人工采纳{note}")
+            return
+        if attempt < CLARIFY_MAX_ATTEMPTS:
+            set_state(s, run, S.FEEDBACK, f"结构校验未通过 · 共 {len(check.errors)} 处")
+            set_state(s, run, S.REPAIRING, "把校验错误反馈给模型，修正后重新生成")
+            set_state(s, run, S.EXECUTING, f"第 {attempt + 1} 次生成")
+            messages += [{"role": "assistant", "content": resp.content or ""},
+                         {"role": "user", "content": clarify_feedback(check.errors)}]
+    run.output = {"raw": resp.content}
+    set_state(s, run, S.FAILED, f"输出不符合 Schema · 共 {len(check.errors)} 处")
+
+
+def clarify_feedback(errors: list[dict]) -> str:
+    lines = [f"- {'.'.join(str(x) for x in e['loc']) or '整体'}：{e['msg'].removeprefix('Value error, ')}"
+             for e in errors]
+    return "上面的 json 没有通过格式校验，问题如下：\n" + "\n".join(lines) + \
+        "\n只修正这些问题，其余内容保持不变，重新输出完整 json。"
+
+
+def _code(s, run: Run, provider, settings) -> None:
+    ws = Workspace.create(settings.workspaces_dir, run.id, settings.sample_repo_dir)
+    tools = make_code_tools(settings.command_timeout_s)
+    limits = Limits(settings.harness_max_rounds, settings.harness_max_tokens, settings.harness_timeout_s)
+    task = run.input.get("task", run.title)
+    feedback: str | None = None
+    repairs = 0
+    while True:
+        seq = run.cycle_count + 1
+        cyc = RunCycle(run_id=run.id, seq=seq, input={"task": task, "feedback": feedback})
+        s.add(cyc)
+        run.cycle_count = seq
+        set_state(s, run, S.EXECUTING, f"Cycle #{seq} 开始执行")
+        user = task if feedback is None else f"{task}\n\n{feedback}"
+        messages = [{"role": "system", "content": CODE_SYSTEM}, {"role": "user", "content": user}]
+        hr = run_harness(provider, messages, tools, ws, limits, DbRecorder(s, run, provider.name, provider.model, seq))
+        _add_tokens(run, hr.prompt_tokens, hr.completion_tokens)
+        cyc.harness_stop, cyc.rounds = hr.stop, hr.rounds
+        set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{hr.stop}，进入三关验证")
+        result = verify_code(ws, hr.stop, settings.command_timeout_s)
+        cyc.diff = ws.diff()
+        cyc.verify_result = result
+        d = decide(result, repairs, run.max_repairs, cyc.diff)
+        cyc.decision, cyc.reason = d.action, d.reason
+        run.verification = result
+        if d.action == "review":
+            run.output = {"summary": hr.final_content, "diff": cyc.diff}
+            set_state(s, run, S.AWAITING_REVIEW, d.reason)
+            return
+        if d.action == "handoff":
+            set_state(s, run, S.HANDED_OFF, d.reason)
+            return
+        set_state(s, run, S.FEEDBACK, d.reason)
+        feedback = failure_feedback(result)
+        repairs += 1
+        set_state(s, run, S.REPAIRING, f"第 {repairs} 次修复")
+
+
+def execute_run(run_id: str) -> None:
+    settings = get_settings()
+    s = new_session()
+    try:
+        run = s.get(Run, run_id)
+        if run is None or run.state != S.READY:
+            return  # idempotent: duplicate enqueue or already handled
+        try:
+            provider = get_provider(settings)
+            if run.kind == "clarify":
+                _clarify(s, run, provider)
+            elif run.kind == "code":
+                _code(s, run, provider, settings)
+            elif run.kind == "chat":
+                from shipcycle.engine.assistant import execute_chat
+                execute_chat(s, run, provider, settings)
+            else:
+                raise ValueError(f"execute_run 不处理 {run.kind} 类运行")
+        except ProviderError as e:
+            s.rollback()
+            set_state(s, s.get(Run, run_id), S.FAILED, str(e))
+        except Exception as e:  # noqa: BLE001 - any crash ends the run visibly, never silently
+            s.rollback()
+            run = s.get(Run, run_id)
+            if run.state not in S.TERMINAL:
+                set_state(s, run, S.FAILED, f"运行异常：{type(e).__name__}: {e}")
+    finally:
+        s.close()
