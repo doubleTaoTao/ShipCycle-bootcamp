@@ -14,6 +14,7 @@
   --v1:#0e7c74;--v1-soft:#e6f4f2;--v1-line:#8fcfc8;
   --v2:#6d28d9;--v2-soft:#ede9fe;--v2-line:#a78bfa;
   --v3:#c2410c;--v3-soft:#fff7ed;--v3-line:#fb923c;
+  --v4:#1d4ed8;--v4-soft:#eff6ff;--v4-line:#93c5fd;
   --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
 }
@@ -23,6 +24,7 @@
   --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
   --v1:#3cc7b8;--v1-soft:#0d2e2b;--v2:#a78bfa;--v2-soft:#1e1535;
   --v3:#fb923c;--v3-soft:#2a1500;
+  --v4:#60a5fa;--v4-soft:#1a2a4a;--v4-line:#3b82f6;
 }
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
@@ -64,6 +66,7 @@ table.ev td.ev-none{background:var(--zone-mid);text-align:center;padding:8px 4px
 .th-v1{background:var(--v1-soft)!important;color:var(--v1)!important}
 .th-v2{background:var(--v2-soft)!important;color:var(--v2)!important}
 .th-v3{background:var(--v3-soft)!important;color:var(--v3)!important}
+.th-v4{background:var(--v4-soft)!important;color:var(--v4)!important}
 /* layer diagram */
 figure{margin:0;display:grid;gap:10px}
 .canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
@@ -108,6 +111,7 @@ figcaption{font-size:13px;color:var(--muted)}
 <tr><td>v1.0</td><td>框架搭建</td><td>项目 / 需求 / 运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理、DeepSeek API 路线</td><td>全部四层的最小版本</td><td>已完成</td></tr>
 <tr><td>v2.0</td><td>知识库与规格工作流</td><td>知识切分与向量检索、引用与知识缺口、检索评估、规格包版本与确认、分析 → 设计 → 评审顺序工作流、<code>rag_query</code></td><td>API + Worker + PostgreSQL（启用 pgvector）</td><td>已完成</td></tr>
 <tr><td>v3.0</td><td>需求看板</td><td>需求看板与栏位推导、工作台外壳、交付生命周期状态机（等待人工不再是终态）、代码评审批准 / 打回、人工接管</td><td>API + 前端 + 状态机</td><td>已完成</td></tr>
+<tr><td>v4.0</td><td>代码交付循环</td><td>统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）分支提交 PR、CI 质量门禁与 webhook 回传、变更记录与回滚点</td><td>Worker + Git + CI</td><td>进行中</td></tr>
 <tr><td>后续版本</td><td>规划中</td><td>—</td><td>—</td><td>规划中</td></tr>
 </table></div>
 </section>
@@ -128,31 +132,37 @@ figcaption{font-size:13px;color:var(--muted)}
 <h3>交付可视化与人工出口</h3>
 <ul><li>需求看板：四栏、信号条、下一步提示</li><li>工作台外壳与页内二级列表</li><li>等待人工不再当作终态，澄清 / 规格 / 代码评审各有出口</li><li>人工接管：resume / retry / terminate</li></ul>
 <p class="ly">落点：API + 前端 + 状态机</p></div>
+<div class="card"><span class="wk" style="background:var(--v4-soft);color:var(--v4)">v4.0 · 代码交付循环</span>
+<h3>受控代码变更全链路</h3>
+<ul><li>统一 Runner 接口：HarnessRunner 与 CliExecutor 共用同一签名</li><li>CliExecutor：dsh / codex 两条路线，子进程管理、超时、私有 HOME</li><li>从已确认规格包创建代码任务，分析影响面，越界改动自动回滚</li><li>GitProvider（fake / gitea）：分支、原子提交、PR</li><li>CI 质量门禁：本地关卡 / Gitea Actions webhook / FakeCI 注入；失败走限次修复</li><li>变更记录表 <code>code_changes</code>：commit hash、影响文件、patch、回滚点</li></ul>
+<p class="ly">落点：Worker + Git + CI</p></div>
 </div>
 </section>
 
 <section id="s3">
 <div class="prose"><h2>3 版本主线路线图</h2>
-<p>v1.0 → v2.0 → v3.0 沿同一条交付主路径递进，每个版本的产物直接进入下一个版本，不推翻已有接口。</p></div>
+<p>v1.0 → v2.0 → v3.0 → v4.0 沿同一条交付主路径递进，每个版本的产物直接进入下一个版本，不推翻已有接口。</p></div>
 <div style="overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:24px 20px">
-<svg viewBox="0 0 900 140" style="min-width:620px;width:100%;height:auto;display:block" role="img" aria-label="版本演进主线路线图">
+<svg viewBox="0 0 1100 140" style="min-width:760px;width:100%;height:auto;display:block" role="img" aria-label="版本演进主线路线图">
 <defs>
 <marker id="ra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--brand)"/>
 </marker>
 </defs>
-<line x1="40" y1="70" x2="860" y2="70" stroke="var(--brand)" stroke-width="2" marker-end="url(#ra)"/>
-<circle cx="160" cy="70" r="10" fill="var(--brand)"/>
-<circle cx="430" cy="70" r="10" fill="var(--brand)"/>
-<circle cx="700" cy="70" r="10" fill="var(--brand)"/>
-<text x="160" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v1.0</text>
-<text x="160" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">框架搭建</text>
-<text x="430" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v2.0</text>
-<text x="430" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">知识库与规格工作流</text>
-<text x="700" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v3.0</text>
-<text x="700" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">需求看板</text>
-<text x="850" y="46" text-anchor="end" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">后续版本规划中</text>
-<text x="450" y="22" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--brand-ink)" font-weight="600">需求登记 → 规格确认 → 受控代码变更</text>
+<line x1="40" y1="70" x2="1060" y2="70" stroke="var(--brand)" stroke-width="2" marker-end="url(#ra)"/>
+<circle cx="150" cy="70" r="10" fill="var(--brand)"/>
+<circle cx="400" cy="70" r="10" fill="var(--brand)"/>
+<circle cx="650" cy="70" r="10" fill="var(--brand)"/>
+<circle cx="900" cy="70" r="10" fill="var(--v4)"/>
+<text x="150" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v1.0</text>
+<text x="150" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">框架搭建</text>
+<text x="400" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v2.0</text>
+<text x="400" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">知识库与规格工作流</text>
+<text x="650" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--brand-ink)">v3.0</text>
+<text x="650" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">需求看板</text>
+<text x="900" y="46" text-anchor="middle" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--v4)">v4.0</text>
+<text x="900" y="98" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--muted)">代码交付循环</text>
+<text x="550" y="22" text-anchor="middle" font-family="var(--font-ui)" font-size="11" fill="var(--brand-ink)" font-weight="600">需求登记 → 规格确认 → 受控代码变更</text>
 </svg>
 </div>
 

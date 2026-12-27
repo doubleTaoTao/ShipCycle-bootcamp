@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v4 · 代码任务与 Git 变更</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:0 0 12px}
+.docnav a{color:var(--muted);text-decoration:none;padding:2px 9px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface)}
+.docnav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav a.cur{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;font:12px/1.55 var(--font-mono);margin:0 0 8px}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 代码任务初始化</a>
+  <a href="#s2">2 GitProvider 与 PR</a>
+  <a href="#s3">3 变更记录与回滚点</a>
+  <a href="#s4">4 接口</a>
+</nav>
+<main class="page">
+
+<header class="prose">
+<nav class="docnav" aria-label="v4 文档组">
+  <a href="architecture-v4.html">总览</a>
+  <a href="architecture-v4-executor.html">执行器与 CLI 接入</a>
+  <a class="cur" href="architecture-v4-git.html">代码任务与 Git 变更</a>
+  <a href="architecture-v4-ci.html">CI 门禁与部署</a>
+</nav>
+<p class="eyebrow">ShipCycle · v4.0 · 代码任务与 Git 变更</p>
+<h1>代码任务与 Git 变更</h1>
+<p class="lede">v4.0 从已确认规格包创建受控代码任务：影响面分析推导变更边界，越界改动在验证前回滚，关卡通过后由 GitProvider 建分支、原子提交、开 PR，并落 <code>code_changes</code> 变更记录。本文是 v4 架构文档组的第三份，图 3 延续总览的图号。</p>
+<p><span class="badge">v4.0 · 代码任务与 Git 变更</span></p>
+</header>
+
+<!-- s1 -->
+<section id="s1">
+<div class="prose"><h2>1 代码任务初始化与影响面分析</h2>
+<p>入口 <code>POST /api/v1/requirements/{id}/code-tasks</code>，developer 及以上，请求体 <code>{"runner": "harness"|"cli-dsh"|"cli-codex" | null}</code>，返回 202 <code>{"mode", "run"}</code>。前置与错误码：</p>
+<div class="table-wrap"><table>
+<tr><th>条件</th><th>状态码</th><th>错误码</th></tr>
+<tr><td>需求不存在</td><td>404</td><td><code>REQUIREMENT_NOT_FOUND</code></td></tr>
+<tr><td>需求不是 <code>active</code></td><td>409</td><td><code>REQUIREMENT_NOT_ACTIVE</code></td></tr>
+<tr><td>没有 <code>status == "confirmed"</code> 的规格包</td><td>409</td><td><code>SPEC_NOT_CONFIRMED</code></td></tr>
+<tr><td>同一需求已有 <code>kind="code"</code> 且状态属于进行中或等待人工的运行</td><td>409</td><td><code>CODE_TASK_IN_PROGRESS</code></td></tr>
+</table></div>
+<p>初始化写入 <code>run.input = {"task", "spec_id", "spec_version", "contract", "scope": {"matched", "allowed_paths"}}</code>：<code>task</code> 由 <code>build_code_task</code> 把规格包的需求标题、用户故事、验收标准、接口契约与任务清单拼成一段任务文本；<code>analyze_scope</code> 是纯函数，不调模型，可单测，离线可重复。</p>
+<div class="table-wrap"><table>
+<tr><th><code>analyze_scope</code> 步骤</th><th>规则</th></tr>
+<tr><td>1 显式路径</td><td>从 <code>tasks</code> 与 <code>contract.summary</code> 里抽取 <code>.py</code> 路径；在仓库文件树里存在的进 <code>matched</code>，不存在的记 gap「<code>{path} 不存在</code>」</td></tr>
+<tr><td>2 资源名</td><td>取 <code>contract.path</code> 去掉 <code>/api/v1/</code> 前缀后按 <code>/</code> 切段，丢弃 <code>{…}</code> 段；每段及去掉末尾 <code>s</code> 的形式，与文件名（含 <code>test_</code> 前缀）匹配的进 <code>matched</code></td></tr>
+<tr><td>3 空结果</td><td><code>matched</code> 为空且第 1 步没有 gap 时，记 gap「无法从规格定位到任何文件」</td></tr>
+<tr><td>4 变更边界</td><td><code>allowed_paths</code> = <code>matched</code> 各文件所在目录加 <code>/</code>（根目录文件取文件名本身）</td></tr>
+</table></div>
+<p><code>gaps</code> 非空：建运行后直接 <code>READY → HANDED_OFF</code>，原因「影响面无法确定：…」，不投递，不静默扩大白名单。需求详情页的「创建代码任务」按钮在需求 <code>active</code> 且存在已确认规格包时可用，否则禁用并显示原因；弹窗只选 Runner，GitProvider 跟随配置。</p>
+<h3>1.1 代码任务初始化与 Git 集成流程图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 220" role="img" aria-label="代码任务初始化与 Git 集成流程">
+<defs>
+<marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="20" y="60" width="140" height="80" rx="2"/>
+<text class="t-b" x="90" y="92" text-anchor="middle">确认规格包</text>
+<text class="t-s" x="90" y="112" text-anchor="middle">SpecPackage</text>
+<text class="t-s" x="90" y="130" text-anchor="middle">status=confirmed</text>
+<rect class="box-new" x="200" y="60" width="150" height="80" rx="2"/>
+<text class="t-b on-new" x="275" y="92" text-anchor="middle">analyze_scope</text>
+<text class="t-s on-new" x="275" y="112" text-anchor="middle">影响文件匹配</text>
+<text class="t-s on-new" x="275" y="130" text-anchor="middle">ScopeReport</text>
+<rect class="box-new" x="390" y="60" width="140" height="80" rx="2"/>
+<text class="t-b on-new" x="460" y="92" text-anchor="middle">Runner 执行</text>
+<text class="t-s on-new" x="460" y="112" text-anchor="middle">隔离工作区副本</text>
+<text class="t-s on-new" x="460" y="130" text-anchor="middle">RunArtifact</text>
+<rect class="box-new" x="570" y="60" width="150" height="80" rx="2"/>
+<text class="t-b on-new" x="645" y="92" text-anchor="middle">边界守卫提交</text>
+<text class="t-s on-new" x="645" y="112" text-anchor="middle">越界改动已回滚</text>
+<text class="t-s on-new" x="645" y="130" text-anchor="middle">ai/run-{number}</text>
+<rect class="box-new" x="760" y="60" width="200" height="80" rx="2"/>
+<text class="t-b on-new" x="860" y="92" text-anchor="middle">开 PR · 写库</text>
+<text class="t-s on-new" x="860" y="112" text-anchor="middle">PR URL · head_sha</text>
+<text class="t-s on-new" x="860" y="130" text-anchor="middle">code_changes 落盘</text>
+<path class="ln" d="M160 100 H196" marker-end="url(#ah3)"/>
+<path class="ln-brand" d="M350 100 H386" marker-end="url(#ahb3)"/>
+<path class="ln-brand" d="M530 100 H566" marker-end="url(#ahb3)"/>
+<path class="ln-brand" d="M720 100 H756" marker-end="url(#ahb3)"/>
+<text class="t-s" x="275" y="186" text-anchor="middle">gaps 非空 → Run handed_off</text>
+<path class="ln" d="M275 140 V178" marker-end="url(#ah3)"/>
+</svg></div>
+<figcaption>图 3 代码任务初始化与 Git 集成流程。影响面分析有 gaps 时运行直接转人工；Runner 执行后先过变更边界守卫再跑关卡，关卡通过才提交；PR 包含需求 / 规格包 / 运行三方链接。</figcaption></figure>
+<div class="prose">
+<h3>1.2 变更边界守卫</h3>
+<p>Runner 返回后、关卡验证之前，若 <code>run.input.scope.allowed_paths</code> 存在，把 <code>changed_files</code> 里不以任一前缀开头的文件交给 <code>ws.revert</code> 复原（baseline 有则还原，无则删除）；非空时发事件 <code>code.boundary_reverted</code>（<code>data={"cycle", "files"}</code>），并把列表写入本轮 <code>cyc.verify_result["boundary_reverted"]</code>，运行继续。这样测试跑的就是将要提交的内容。改到受保护路径（<code>migrations/</code>、<code>.github/</code>、<code>deploy/</code>、<code>secrets</code>）仍按 v3 规则由 <code>decide()</code> 转人工。</p>
+</div>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose">
+<h2>2 GitProvider 与 PR</h2>
+<p>GitProvider 只做三件事：提交、开 PR、给出 diff 链接。它不做 diff 计算——diff 存进 <code>code_changes.patch</code>，两种 provider 的 diff 接口返回同一份数据，离线可测。Gitea 平台的架构、本次选型与 ShipCycle 的交互见 <a href="architecture-v4-ci.html#s1">CI 门禁与部署 · 第 1 节</a>。</p>
+<div class="table-wrap"><table>
+<tr><th>接口 / 实现</th><th>fake（默认）</th><th>gitea</th></tr>
+<tr><td><code>commit(branch, files, message) → CommitRef</code></td><td>无状态；<code>sha = "fake-" + sha256(branch + message + 按路径排序的内容)[:12]</code></td><td>先查分支是否存在，对每个文件查 blob sha，再 <code>POST /api/v1/repos/{o}/{r}/contents</code>（已存在分支用 <code>branch</code>，新分支用 <code>branch=base</code> + <code>new_branch</code>）；返回 <code>commit.sha</code></td></tr>
+<tr><td><code>open_pr(branch, title, body) → PRRef</code></td><td><code>number = crc32(branch) % 10000</code>，<code>url = fake://pulls/{number}</code></td><td><code>POST /api/v1/repos/{o}/{r}/pulls</code>（<code>head</code> / <code>base</code> / <code>title</code> / <code>body</code>）</td></tr>
+<tr><td><code>diff_url(pr, run_id)</code></td><td><code>/api/v1/runs/{run_id}/diff</code></td><td><code>{gitea_public_url}/{o}/{r}/pulls/{n}/files</code></td></tr>
+<tr><td>鉴权</td><td>无</td><td>请求头 <code>Authorization: token {gitea_token}</code></td></tr>
+<tr><td>失败</td><td>—</td><td>非 2xx 或网络异常抛 <code>GitError</code>（消息含 HTTP 状态）</td></tr>
+</table></div>
+<h3>2.1 提交与 PR 约定</h3>
+<div class="table-wrap"><table>
+<tr><th>项</th><th>约定</th></tr>
+<tr><td>分支名</td><td><code>ai/run-{run.number}</code></td></tr>
+<tr><td>提交信息</td><td>首行 <code>{run.number}: {run.title}</code>，空行后逐行尾注 <code>ShipCycle-Run: {run.id}</code>、<code>ShipCycle-Cycle: {cycle_seq}</code>，存在时加 <code>ShipCycle-Spec: {spec_id} v{spec_version}</code>、<code>ShipCycle-Requirement: {req.number}</code>（Gitea Actions 回调靠这些尾注取 <code>run_id</code>）</td></tr>
+<tr><td>PR</td><td>标题 <code>[{run.number}] {run.title}</code>；正文含需求 / 规格包 / 运行三个 <code>public_base_url</code> 链接；<code>run.pr_url</code> 为空时才开 PR</td></tr>
+<tr><td>写回运行</td><td><code>runs.head_sha</code>、<code>runs.pr_url</code>；<code>runs.runner</code> 存执行器名（<code>harness</code> / <code>cli-dsh</code> / <code>cli-codex</code>）</td></tr>
+<tr><td>发布失败 / 无可提交改动</td><td><code>GitError</code> → <code>VERIFYING → HANDED_OFF</code>，原因「提交失败：{e}」；没有改动且 <code>CI_PROVIDER != local</code> → <code>HANDED_OFF</code>，原因「没有可提交的改动」</td></tr>
+</table></div>
+</div>
+</section>
+
+<!-- s3 -->
+<section id="s3">
+<div class="prose">
+<h2>3 变更记录与回滚点</h2>
+<p>每次提交落一行 <code>code_changes</code>（迁移 <code>003_code_delivery.py</code>），前端运行详情的「变更」区据此展示影响文件、文件级 diff 与回滚点。</p>
+<div class="table-wrap"><table>
+<tr><th>字段</th><th>说明</th></tr>
+<tr><td><code>run_id</code></td><td>关联运行（外键，级联删除）</td></tr>
+<tr><td><code>cycle_seq</code></td><td>第几轮 Cycle</td></tr>
+<tr><td><code>branch</code></td><td><code>ai/run-{number}</code></td></tr>
+<tr><td><code>commit_hash</code></td><td>fake 前缀 <code>fake-</code>，gitea 为真实 SHA</td></tr>
+<tr><td><code>files_changed</code></td><td>文件路径数组</td></tr>
+<tr><td><code>patch</code></td><td>工作区 unified diff</td></tr>
+<tr><td><code>diff_url</code></td><td>见 2 节 provider 表</td></tr>
+<tr><td><code>created_at</code></td><td>提交时间</td></tr>
+</table></div>
+<p><code>GET /runs/{id}/changes</code> 返回该运行全部变更记录（按 <code>id</code> 倒序），每行附 <code>rollback_command = "git revert {commit_hash}"</code>；<code>GET /runs/{id}/diff</code> 返回最新一行。前端展示 commit hash、分支、复制回滚命令按钮和 PR 链接（<code>fake://</code> 时显示为不可点击文本）。<b>平台不执行 revert</b>，只记录并展示回滚点。</p>
+<p>前端「变更」区：CI 状态胶囊（pending / pass / fail，带文字不只靠颜色）；影响文件清单，<code>allowed_paths</code> 内的文件正常色，<code>boundary_reverted</code> 中的文件用警示色并标「已回滚」；按文件折叠的 diff（解析 <code>patch</code> 的 <code>diff --git</code> / <code>+++ b/</code> 分段）；回滚点卡片。无变更记录时显示空态「本次运行还没有提交」。看板卡片在 <code>ci_status</code> 存在时显示小标记。</p>
+</div>
+</section>
+
+<!-- s4 -->
+<section id="s4">
+<div class="prose"><h2>4 接口</h2>
+<div class="table-wrap"><table>
+<tr><th>方法</th><th>路径</th><th>前置</th><th>说明</th></tr>
+<tr><td>POST</td><td><code>/api/v1/requirements/{id}/code-tasks</code></td><td>需求 active，有 confirmed 规格包，无进行中的代码运行</td><td>代码任务初始化，返回 202 <code>{"mode", "run"}</code></td></tr>
+<tr><td>GET</td><td><code>/api/v1/runs/{id}/diff</code></td><td>run_id 存在，调用者是项目成员</td><td>最新一条变更：<code>commit_hash</code> / <code>branch</code> / <code>files</code> / <code>patch</code> / <code>diff_url</code> / <code>pr_url</code>；无记录 404 <code>CHANGES_NOT_FOUND</code></td></tr>
+<tr><td>GET</td><td><code>/api/v1/runs/{id}/changes</code></td><td>同上</td><td>全部变更记录（倒序），每行含 <code>rollback_command</code></td></tr>
+</table></div>
+<p>v3.0 既有路由路径与响应字段不删减。<code>POST /runs</code> 新增可选 <code>runner</code> 字段（非法值 422）；<code>GET /runs/{id}</code> 响应新增 <code>pr_url</code>、<code>head_sha</code>、<code>ci_status</code> 字段，<code>runner</code> 字段改存执行器名。</p>
+</div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v4.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

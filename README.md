@@ -18,6 +18,7 @@
 | `v1.0` | [versions/v1-framework](versions/v1-framework/README.md) | 框架搭建 | 项目/需求/运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理 |
 | `v2.0` | [versions/v2-knowledge](versions/v2-knowledge/README.md) | 知识库与规格工作流 | 知识库与检索评估、顺序规格工作流、规格包版本与确认、`rag_query` |
 | `v3.0` | [versions/v3-board](versions/v3-board/README.md) | 需求看板 | 需求看板、工作台外壳、交付生命周期状态机、人工接管 |
+| `v4.0` | versions/v4-delivery（进行中） | 代码交付循环 | 统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）、CI 质量门禁与 webhook、变更记录与回滚点 |
 
 查看某个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 
@@ -74,7 +75,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-完整架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)、[docs/architecture-v2.html](docs/architecture-v2.html)、[docs/architecture-v3.html](docs/architecture-v3.html)，版本路线见 [docs/roadmap.html](docs/roadmap.html)，工作台视觉与交互规则见 [docs/ui-spec.md](docs/ui-spec.md)。
+完整架构说明见 [docs/architecture-v1.html](docs/architecture-v1.html)、[docs/architecture-v2.html](docs/architecture-v2.html)、[docs/architecture-v3.html](docs/architecture-v3.html)、[docs/architecture-v4.html](docs/architecture-v4.html)（总览及执行器 / Git / CI 三份分册），版本路线见 [docs/roadmap.html](docs/roadmap.html)，工作台视觉与交互规则见 [docs/ui-spec.md](docs/ui-spec.md)。
 
 ## 目录
 
@@ -84,6 +85,10 @@ shipcycle-bootcamp/
 │   ├── architecture-v1.html     v1 技术架构（分层、组件、时序、部署）
 │   ├── architecture-v2.html     v2 知识服务与规格工作流
 │   ├── architecture-v3.html     v3 需求看板与交付生命周期状态机
+│   ├── architecture-v4.html     v4 代码交付循环总览
+│   ├── architecture-v4-executor.html     v4 执行器与 CLI 接入
+│   ├── architecture-v4-git.html         v4 代码任务与 Git 变更
+│   ├── architecture-v4-ci.html          v4 Gitea 背景与 CI 门禁与部署
 │   ├── roadmap.html             版本路线与接口稳定性
 │   └── ui-spec.md               工作台 UI 规范（令牌、组件、页面规则、禁止项）
 ├── shared/
@@ -102,6 +107,9 @@ shipcycle-bootcamp/
         ├── README.md
         ├── design/board/        看板改版原型
         └── reference/
+    └── v4-delivery/             v4.0 · 代码交付循环（进行中）
+        ├── design/              原型（创建代码任务弹窗、变更区、CI 标记）
+        └── reference/           完整参考实现
 ```
 
 ## 技术栈

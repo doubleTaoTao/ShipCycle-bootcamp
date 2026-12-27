@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v4 · 执行器与 CLI 接入</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:0 0 12px}
+.docnav a{color:var(--muted);text-decoration:none;padding:2px 9px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface)}
+.docnav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav a.cur{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;font:12px/1.55 var(--font-mono);margin:0 0 8px}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 Runner 接口</a>
+  <a href="#s2">2 CliExecutor 接入</a>
+  <a href="#s3">3 关键时序</a>
+</nav>
+<main class="page">
+
+<header class="prose">
+<nav class="docnav" aria-label="v4 文档组">
+  <a href="architecture-v4.html">总览</a>
+  <a class="cur" href="architecture-v4-executor.html">执行器与 CLI 接入</a>
+  <a href="architecture-v4-git.html">代码任务与 Git 变更</a>
+  <a href="architecture-v4-ci.html">CI 门禁与部署</a>
+</nav>
+<p class="eyebrow">ShipCycle · v4.0 · 执行器与 CLI 接入</p>
+<h1>执行器与 CLI 接入</h1>
+<p class="lede">v4.0 把代码执行器收成一个 Runner 接口：HarnessRunner 与 CliExecutor 实现同一签名。CliExecutor 以子进程驱动 dsh（DeepSeek Harness）或 Codex CLI，任务从 stdin 传入，读 JSONL 事件流取最终文本、token 用量与终态，改动按隔离工作区的 diff 判定。本文是 v4 架构文档组的第二份，图 2 延续总览的图号。</p>
+<p><span class="badge">v4.0 · 执行器与 CLI 接入</span></p>
+</header>
+
+<!-- s1 -->
+<section id="s1">
+<div class="prose"><h2>1 Runner 接口与执行器路线</h2>
+<p>平台层（<code>execute_run</code>）只依赖 <code>Runner.run_code(ctx, ws) → RunArtifact</code> 这一签名，三条路线共用变更边界守卫、Git 集成和 CI 门禁。请求体新增可选 <code>runner</code> 字段（<code>harness</code> / <code>cli-dsh</code> / <code>cli-codex</code>），缺省取 <code>RUNNER_DEFAULT</code> 配置；响应里 <code>run.runner</code> 标明实际使用的执行器。dsh 与 Codex 两条 CLI 路线都是主线，各有自己的事件解析器。</p>
+<h3>1.1 Runner 接口图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 300" role="img" aria-label="Runner 接口与执行器路线">
+<defs>
+<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="30" y="100" width="150" height="80" rx="2"/>
+<text class="t-b" x="105" y="132" text-anchor="middle">execute_run</text>
+<text class="t-s" x="105" y="152" text-anchor="middle">dispatch Runner</text>
+<text class="t-m" x="105" y="170" text-anchor="middle">只依赖 run_code 签名</text>
+<rect class="box-new" x="230" y="30" width="200" height="240" rx="2"/>
+<text class="t-b on-new" x="330" y="58" text-anchor="middle">Runner 接口</text>
+<text class="t-m on-new" x="330" y="78" text-anchor="middle">run_code(ctx, ws)</text>
+<text class="t-m on-new" x="330" y="96" text-anchor="middle">→ RunArtifact</text>
+<text class="t-s on-new" x="330" y="130" text-anchor="middle">HarnessRunner</text>
+<text class="t-s on-new" x="330" y="148" text-anchor="middle">DeepSeek + Harness Loop</text>
+<text class="t-s on-new" x="330" y="178" text-anchor="middle">CliExecutor(dsh)  ← 主线</text>
+<text class="t-s on-new" x="330" y="196" text-anchor="middle">dsh 0.3 · DshStreamParser</text>
+<text class="t-s on-new" x="330" y="230" text-anchor="middle">CliExecutor(codex)  ← 主线</text>
+<text class="t-s on-new" x="330" y="248" text-anchor="middle">codex 0.167 · CodexStreamParser</text>
+<rect class="box-new" x="480" y="80" width="200" height="120" rx="2"/>
+<text class="t-b on-new" x="580" y="108" text-anchor="middle">变更边界守卫</text>
+<text class="t-s on-new" x="580" y="130" text-anchor="middle">白名单外改动 → 回滚并记录</text>
+<text class="t-s on-new" x="580" y="150" text-anchor="middle">受保护路径 → handed_off</text>
+<text class="t-s on-new" x="580" y="170" text-anchor="middle">正常 → 关卡验证</text>
+<rect class="box-new" x="730" y="80" width="220" height="120" rx="2"/>
+<text class="t-b on-new" x="840" y="108" text-anchor="middle">GitProvider</text>
+<text class="t-s on-new" x="840" y="130" text-anchor="middle">fake · 内存构造</text>
+<text class="t-s on-new" x="840" y="150" text-anchor="middle">gitea · REST API</text>
+<text class="t-s on-new" x="840" y="170" text-anchor="middle">分支 · 提交 · PR</text>
+<path class="ln" d="M180 140 H226" marker-end="url(#ah2)"/>
+<path class="ln-brand" d="M430 140 H476" marker-end="url(#ahb2)"/>
+<path class="ln-brand" d="M680 140 H726" marker-end="url(#ahb2)"/>
+</svg></div>
+<figcaption>图 2 Runner 接口与执行器路线。execute_run 只依赖统一签名；三条路线（harness / cli-dsh / cli-codex）产出相同的 RunArtifact；变更边界守卫在验证前把白名单外的改动回滚并记录，受保护路径命中则转人工。</figcaption></figure>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose">
+<h2>2 CliExecutor 接入（dsh / Codex）</h2>
+<p>两条 CLI 路线共用同一个 <code>CliExecutor</code> 类：固定的 argv 骨架、任务走 stdin、读 JSONL 事件流、按工作区 diff 取改动。差异只在命令骨架、凭据与私有 HOME、事件解析器三处。本节的调用方式与事件字段均已在本机实测（见 2.4）。</p>
+<h3>2.1 两条路线的调用方式</h3>
+<div class="table-wrap"><table>
+<tr><th>项</th><th><code>cli-dsh</code>（主线）</th><th><code>cli-codex</code>（主线）</th></tr>
+<tr><td>二进制配置</td><td><code>CLI_DSH_BIN</code>，默认 <code>dsh</code>；本机是 <code>D:\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd</code>（在 Windows 用户 PATH，Git Bash 的 PATH 不含）</td><td><code>CLI_CODEX_BIN</code>，默认 <code>codex</code>；本机是 <code>D:\Codex\bin\codex.exe</code></td></tr>
+<tr><td>固定 argv 骨架</td><td><code>dsh --profile headless --json --permission-mode workspace-write --approval-policy never -</code></td><td><code>codex exec --json --sandbox workspace-write --skip-git-repo-check -</code></td></tr>
+<tr><td>任务传递</td><td>写进 stdin（末尾 <code>-</code> 表示读 stdin），写完即关；不拼进 argv</td><td>同左</td></tr>
+<tr><td>工作目录</td><td><code>cwd</code> = <code>workspaces/{run_id}/repo</code>；dsh 的 <code>workspaceRoot</code> 取进程 cwd，所以写边界就是这个副本</td><td>同左；工作区副本没有 <code>.git</code>，所以必须带 <code>--skip-git-repo-check</code></td></tr>
+<tr><td>模型</td><td>默认 <code>deepseek-flash</code>（provider <code>deepseek-official</code>），W4 不写 <code>--patch</code></td><td>Codex 自己的默认模型（本机是 <code>gpt-6.3-astra</code>）</td></tr>
+<tr><td>凭据</td><td><code>DEEPSEEK_API_KEY</code>（取平台配置的 <code>deepseek_api_key</code>），<code>DEEPSEEK_BASE_URL</code>（有才带）</td><td>配置了 <code>CLI_CODEX_API_KEY</code> 时：先删继承的 <code>OPENAI_API_KEY</code> / <code>CODEX_API_KEY</code>，再都设成本次 Key；为空时沿用宿主 <code>CODEX_HOME</code> 里的登录</td></tr>
+<tr><td>CLI 私有 HOME</td><td><code>DSH_HOME={workspaces_dir}/{run_id}/home/dsh</code></td><td><code>CODEX_HOME</code> 默认沿用宿主（登录存在这里）；配置了 <code>CLI_CODEX_API_KEY</code> 时改为 <code>{workspaces_dir}/{run_id}/home/codex</code></td></tr>
+<tr><td>环境变量白名单</td><td><code>_sandbox_env()</code> + 代理与证书变量（<code>HTTP_PROXY</code>、<code>HTTPS_PROXY</code>、<code>NO_PROXY</code>、<code>ALL_PROXY</code>、<code>NODE_EXTRA_CA_CERTS</code>、<code>SSL_CERT_FILE</code>、<code>SSL_CERT_DIR</code>、<code>REQUESTS_CA_BUNDLE</code>）+ Windows 的 <code>APPDATA</code>、<code>LOCALAPPDATA</code></td><td>同左</td></tr>
+</table></div>
+<p>私有 HOME 放在 <code>repo/</code> 之外，不会被算进 diff。任务走 stdin 而不是 argv，是为了避开 Windows 命令行长度上限，也避开 prompt 里的引号被 <code>.cmd</code> 包装脚本二次解析。</p>
+
+<h3>2.2 输出事件与解析</h3>
+<div class="table-wrap"><table>
+<tr><th>项</th><th><code>cli-dsh</code></th><th><code>cli-codex</code></th></tr>
+<tr><td>最终文本</td><td><code>{"type":"text","text":…}</code>，以 <code>final.text</code> 为准</td><td><code>item.completed</code> 且 <code>item.type == "agent_message"</code> 的 <code>text</code></td></tr>
+<tr><td>token 用量</td><td><code>status</code> 且 <code>phase == "step_end"</code> 的 <code>usage</code>：累加 <code>inputTokens</code>、<code>outputTokens</code>（<code>cacheReadTokens</code> 单列，不并入）</td><td><code>turn.completed.usage</code>：<code>input_tokens</code>、<code>output_tokens</code>（input 含缓存）</td></tr>
+<tr><td>终态事件</td><td><code>final</code>：<code>reason.kind == "completed"</code> 为成功，否则 <code>reason.error.message</code> 为错误</td><td><code>turn.completed</code>（成功）/ <code>turn.failed</code>（<code>error.message</code>）</td></tr>
+<tr><td>忽略的事件</td><td><code>session</code>、<code>status</code>（turn_start / step_start / turn_end）、<code>thinking</code>、<code>tool_call</code>、<code>tool_result</code></td><td><code>thread.started</code>、<code>turn.started</code>、<code>item.started</code>、<code>reasoning</code> / <code>command_execution</code> / <code>file_change</code> / <code>mcp_tool_call</code>，以及 <code>item.type == "error"</code>（配置警告，不是失败）</td></tr>
+<tr><td>解析失败</td><td>非 JSON 行忽略；stderr 尾部 2048 字符留作报错</td><td>同左</td></tr>
+</table></div>
+
+<h3>2.3 进程、超时与失败判定</h3>
+<div class="table-wrap"><table>
+<tr><th>项</th><th>做法</th></tr>
+<tr><td>启动</td><td><code>Popen(cwd=ws.root, env=…, stdin/stdout/stderr=PIPE)</code>；POSIX <code>start_new_session=True</code>，Windows <code>CREATE_NEW_PROCESS_GROUP</code></td></tr>
+<tr><td>读输出</td><td>stdout 读线程逐行送队列；stderr 独立线程排空，只保留尾部 2048 字符</td></tr>
+<tr><td>结束进程</td><td>收到终态事件立即停读并杀进程树：POSIX <code>killpg(SIGKILL)</code>；Windows <code>taskkill /T /F /PID</code></td></tr>
+<tr><td>超时</td><td>总超时 <code>CLI_TIMEOUT_S</code>（默认 600 秒）+ 无输出超时 <code>CLI_STALL_S</code>（默认 300 秒），分开报</td></tr>
+<tr><td>判定</td><td>终态成功 → <code>completed</code>；退出码 0 但无终态事件 → <code>completed</code>（交给关卡验证）；非零退出 → <code>cli_error</code>（原因带 stderr 尾部或 <code>reason.error.message</code>）；找不到二进制 → <code>cli_error</code>（写明二进制名）；超时 → <code>timeout</code></td></tr>
+<tr><td>改动获取</td><td>不解析写文件事件；执行后 <code>ws.changed_files()</code> 与 baseline 对比；越界由变更边界守卫处理（见 <a href="architecture-v4-git.html">代码任务与 Git 变更</a>）</td></tr>
+<tr><td>不做的</td><td>会话续传（<code>--session-id</code> / <code>resume</code>）、MCP 注入、<code>--patch</code> 模型配置、流式推送 CLI 中间事件</td></tr>
+</table></div>
+
+<h3>2.4 本机实测记录（2026-12-27）</h3>
+<p><b>dsh 0.3.0-rc.5</b>，任务「在当前目录创建 hello.txt，内容为 hi」，退出码 0，<code>hello.txt</code> 已写入。事件流（路径已省略）：</p>
+<pre class="code">{"type":"session","sessionId":"session-…","cwd":"…"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"thinking","text":""}
+{"type":"tool_call","callId":"call_…","tool":"write","input":{"file_path":"…\\hello.txt","content":"hi"}}
+{"type":"tool_result","callId":"call_…","status":"completed","result":"…Created file…"}
+{"type":"status","phase":"step_end","turn":1,"step":1,"usage":{"inputTokens":3595,"outputTokens":73,"cacheReadTokens":6144,"cacheWriteTokens":0,"totalTokens":9812}}
+{"type":"status","phase":"step_start","turn":1,"step":2}
+{"type":"text","text":"已在当前目录创建 `hello.txt`，内容为 `hi`。"}
+{"type":"status","phase":"step_end","turn":1,"step":2,"usage":{"inputTokens":135,"outputTokens":21,"cacheReadTokens":9728,"cacheWriteTokens":0,"totalTokens":9884}}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"completed"}}
+{"type":"final","sessionId":"session-…","reason":{"kind":"completed"},"text":"已在当前目录创建 `hello.txt`，内容为 `hi`。"}</pre>
+<p>失败形态（不设 Key 时）：<code>final</code> 的 <code>reason</code> 为 <code>{"kind":"error","error":{"message":"…no API key…","code":"MISSING_CREDENTIAL"}}</code>，stderr 一行 <code>dsh: MISSING_CREDENTIAL: …</code>，退出码 1。</p>
+<p><b>codex-cli 0.167.0</b>，任务「只回复 OK」：退出码 0，事件为 <code>thread.started</code> → 两条 <code>item.completed</code>（<code>item.type="error"</code>，内容是 <code>prefer_mxc</code> 与模型元数据的配置警告）→ <code>turn.started</code> → <code>item.completed</code>（<code>agent_message</code>，<code>text:"OK"</code>）→ <code>turn.completed</code>（<code>usage: input_tokens 25494 / cached_input_tokens 3712 / output_tokens 5</code>）。</p>
+<p>写文件任务（创建 <code>hello.txt</code>）在 Windows 上走了 PowerShell + <code>apply_patch</code>：前几次 <code>command_execution</code> 因 PowerShell profile 授权错误和 patch 引号转义失败（<code>exit_code:1</code>），第 4 次成功写入，但整个运行超过了 180 秒测试超时被中止。因此 codex 路线在 Windows 上要留更长的超时，并把 <code>command_execution</code> 的失败当作正常的工具重试，不判运行失败。</p>
+</div>
+</section>
+
+<!-- s3 -->
+<section id="s3">
+<div class="prose"><h2>3 关键时序</h2>
+<h3>3.1 完整代码交付时序（fake 离线）</h3>
+<div class="table-wrap"><table>
+<tr><th>步骤</th><th>参与方</th><th>发生什么</th></tr>
+<tr><td>1</td><td>人</td><td><code>POST /requirements/{id}/code-tasks</code>，选择 Runner</td></tr>
+<tr><td>2</td><td>API</td><td>校验规格包 confirmed → <code>analyze_scope</code> → 写 <code>run.input.scope</code> → 建 Run(kind="code") → 投队列</td></tr>
+<tr><td>3</td><td>Worker / Runner</td><td>按 <code>run.runner</code> 选 Runner（harness / cli-dsh / cli-codex），在隔离工作区执行</td></tr>
+<tr><td>4</td><td>Worker</td><td>变更边界守卫：白名单外改动回滚并记事件</td></tr>
+<tr><td>5</td><td>Worker</td><td>关卡验证：structure → compile → ruff → pytest → contract</td></tr>
+<tr><td>6</td><td>Worker / GitProvider</td><td>建分支 <code>ai/run-{number}</code>、提交、开 PR，写 pr_url / head_sha / code_changes</td></tr>
+<tr><td>7</td><td>CI</td><td><code>CI_PROVIDER=local</code> 直接给结论；<code>fake</code> / <code>gitea</code> 回调 <code>POST /hooks/ci</code> → <code>apply_ci_result</code> → Run <code>awaiting_review</code></td></tr>
+<tr><td>8</td><td>人</td><td>查看 diff / 回滚点 → <code>POST /runs/{id}/approve</code></td></tr>
+<tr><td>9</td><td>API</td><td>Run <code>succeeded</code>，需求 <code>active → done</code></td></tr>
+</table></div>
+<p>CI 失败后的修复时序与部署见 <a href="architecture-v4-ci.html">CI 门禁与部署</a>；GitProvider 与变更记录见 <a href="architecture-v4-git.html">代码任务与 Git 变更</a>。</p>
+</div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v4.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v4 总览</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:0 0 12px}
+.docnav a{color:var(--muted);text-decoration:none;padding:2px 9px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface)}
+.docnav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav a.cur{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;font:12px/1.55 var(--font-mono);margin:0 0 8px}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 目标与术语</a>
+  <a href="#s2">2 分层架构</a>
+  <a href="#s3">3 能力总览与文档导航</a>
+  <a href="#s4">4 测试与交付</a>
+</nav>
+<main class="page">
+
+<header class="prose">
+<nav class="docnav" aria-label="v4 文档组">
+  <a class="cur" href="architecture-v4.html">总览</a>
+  <a href="architecture-v4-executor.html">执行器与 CLI 接入</a>
+  <a href="architecture-v4-git.html">代码任务与 Git 变更</a>
+  <a href="architecture-v4-ci.html">CI 门禁与部署</a>
+</nav>
+<p class="eyebrow">ShipCycle · v4.0 · 代码交付循环</p>
+<h1>ShipCycle 技术架构 · v4.0 · 总览</h1>
+<p class="lede">v4.0 在 v3.0 的基础上接入统一 Runner 接口与 CliExecutor（dsh / Codex 两条 CLI 主线）、Gitea 本地 Git 集成、CI 质量门禁与 webhook 回传，以及代码变更记录与回滚点。v4 的架构说明拆成四份文档：本文是总览，其余三份分别讲执行器、Git 变更、CI 与部署。浅绿色半透明块表示 v4.0 新增或扩展的部分。</p>
+<p><span class="badge">v4.0 · 代码交付循环</span></p>
+</header>
+
+<!-- s1 -->
+<section id="s1">
+<div class="prose">
+<h2>1 目标与术语</h2>
+<h3>1.1 v4 要解决的问题</h3>
+<ul>
+  <li>代码任务由 FakeProvider 在内存里模拟，没有真实的文件变更、分支和 PR，团队现有 Git 流程无法接入。</li>
+  <li>执行器与平台耦合，HarnessRunner 和 CLI 执行器没有统一签名，调用方感知底层差异。</li>
+  <li>代码变更没有经过 CI 检查，编译、静态分析、测试失败时无法自动阻断或进入修复循环。</li>
+  <li>运行结束后没有变更记录，评审人看不到影响文件、diff 和回滚点。</li>
+</ul>
+<h3>1.2 设计目标</h3>
+<ul>
+  <li>统一 Runner 接口：HarnessRunner 与 CliExecutor（dsh / Codex）实现同一签名，调用方不感知底层。</li>
+  <li>从已确认规格包创建代码任务，分析影响面、声明变更边界，越界写入在验证前回滚并记录事件。</li>
+  <li>运行结束后自动建分支、原子提交、开 PR；PR URL 和 commit hash 写回运行记录。</li>
+  <li>CI 结果经 webhook 回传，门禁失败进修复循环，全绿后进等待评审，不自动合并。</li>
+  <li>变更记录表落盘，前端展示影响文件、diff 和回滚点（命令只展示，不在平台内执行）。</li>
+</ul>
+<h3>1.3 新增术语</h3>
+<div class="table-wrap"><table>
+<tr><th>术语</th><th>含义</th></tr>
+<tr><td>Runner</td><td>执行器抽象，实现 <code>run_code(ctx, ws) → RunArtifact</code>；平台只依赖此签名</td></tr>
+<tr><td>HarnessRunner</td><td>现有 DeepSeek + 最小 Harness 工具循环，实现 Runner 接口</td></tr>
+<tr><td>CliExecutor</td><td>子进程驱动 dsh / Codex CLI，读 JSONL 事件流，实现同一 Runner 接口；任务走 stdin，改动按工作区 diff 判定</td></tr>
+<tr><td>RunArtifact</td><td>Runner 返回值：<code>stop</code> / <code>rounds</code> / <code>final_content</code> / <code>prompt_tokens</code> / <code>completion_tokens</code> / <code>changed_files</code></td></tr>
+<tr><td>GitProvider</td><td>Git 操作抽象：创建分支 / 提交 / PR；fake 和 gitea 两种实现</td></tr>
+<tr><td>变更边界</td><td>影响面分析产出的 <code>allowed_paths</code>，存 <code>run.input.scope</code>；白名单外的改动在验证前回滚并记录事件</td></tr>
+<tr><td>CI_PROVIDER</td><td>CI 结果来源：<code>local</code>（本地关卡即结论，默认）/ <code>fake</code>（FakeCI 注入）/ <code>gitea</code>（Gitea Actions webhook）</td></tr>
+<tr><td>FakeCI</td><td>离线验收用：<code>inject_ci(run_id, conclusion, failed_steps)</code>，与真实 webhook 共用 <code>apply_ci_result</code></td></tr>
+<tr><td>变更记录</td><td><code>code_changes</code> 表：run_id / commit_hash / files_changed / patch / diff_url；回滚点只展示命令</td></tr>
+</table></div>
+</div>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose"><h2>2 分层架构（v4.0 增量）</h2>
+<p>v4.0 的改动落在三处：<b>执行层</b>新增 Runner 抽象、CliExecutor 和 GitProvider；<b>API 控制面</b>新增代码任务初始化与 CI webhook 端点；<b>外部区</b>新增 Gitea 本地 Git 服务和 act_runner CI 执行器。v1–v3 的交付循环、Harness、知识服务、看板保持不变。</p>
+<p><b>调用方向</b>：出向调用全部由 Worker 发起——调 DeepSeek / Embedding、起 CLI 子进程（dsh / Codex）、调 Gitea 建分支 / 提交 / 开 PR、在隔离工作区执行命令。CI 结果是唯一的反向调用：PR 触发 act_runner 跑编译、ruff、pytest、契约检查，跑完后 act_runner 经 Docker 内网直接 <code>POST http://api:8000/api/v1/hooks/ci</code>，由 API 校验 <code>X-Hook-Token</code> 后驱动运行状态转移。这条回调只走 compose 内部网络，平台不需要对外暴露端口；图 1、图 7 用框内文字标注表示，不画跨区箭头。</p>
+<h3>2.1 分层架构图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 420" role="img" aria-label="v4 分层架构">
+<defs>
+<marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-hi" x="20" y="20" width="700" height="386" rx="4"/>
+<text class="t-zone" x="36" y="40">平台 · 可信区</text>
+<rect class="box" x="40" y="52" width="660" height="46" rx="2"/>
+<text class="t-b" x="370" y="71" text-anchor="middle">前端工作台 · React + TS</text>
+<text class="t-s" x="370" y="89" text-anchor="middle">研发助理 · 看板 · 需求 · 运行 · 规格包 · 知识库 · diff 视图 · 变更记录</text>
+<rect class="box-new" x="40" y="130" width="290" height="110" rx="2"/>
+<text class="t-b on-new" x="185" y="154" text-anchor="middle">API 控制面 · FastAPI</text>
+<text class="t-s on-new" x="185" y="175" text-anchor="middle">v1–v3：需求 · 运行 · 规格包 · 知识 · 看板</text>
+<text class="t-s on-new" x="185" y="193" text-anchor="middle">v4：POST /requirements/{id}/code-tasks</text>
+<text class="t-s on-new" x="185" y="211" text-anchor="middle">v4：POST /hooks/ci ← act_runner</text>
+<text class="t-s on-new" x="185" y="229" text-anchor="middle">v4：GET /runs/{id}/diff · /changes</text>
+<rect class="box" x="350" y="130" width="100" height="110" rx="2"/>
+<text class="t-b" x="400" y="180" text-anchor="middle">Redis</text>
+<text class="t-s" x="400" y="200" text-anchor="middle">RQ 队列</text>
+<rect class="box-new" x="470" y="130" width="230" height="110" rx="2"/>
+<text class="t-b on-new" x="585" y="154" text-anchor="middle">执行层 · RQ Worker</text>
+<text class="t-s on-new" x="585" y="175" text-anchor="middle">v1–v3：交付循环 · Harness · 工作流</text>
+<text class="t-s on-new" x="585" y="193" text-anchor="middle">v4：Runner 抽象 · CliExecutor</text>
+<text class="t-s on-new" x="585" y="211" text-anchor="middle">v4：GitProvider · verify_ci</text>
+<text class="t-s on-new" x="585" y="229" text-anchor="middle">v4：变更边界守卫</text>
+<rect class="box-new" x="40" y="274" width="660" height="106" rx="2"/>
+<text class="t-b" x="370" y="302" text-anchor="middle">PostgreSQL 16 · pgvector</text>
+<text class="t-s" x="370" y="326" text-anchor="middle">v1–v3 表不变 · 记录挂 run_id + trace_id</text>
+<text class="t-s on-new" x="370" y="350" text-anchor="middle">v4：code_changes · runs.pr_url · runs.head_sha · runs.ci_ref · runs.runner</text>
+<path class="ln" d="M185 98 V126" marker-end="url(#ah1)"/>
+<path class="ln" d="M330 185 H346" marker-end="url(#ah1)"/>
+<path class="ln" d="M450 185 H466" marker-end="url(#ah1)"/>
+<path class="ln" d="M185 240 V270" marker-end="url(#ah1)"/>
+<path class="ln" d="M585 240 V270" marker-end="url(#ah1)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="140" rx="4"/>
+<text class="t-zone" x="756" y="40">外部 · 模型服务</text>
+<rect class="box" x="760" y="50" width="200" height="44" rx="2"/>
+<text class="t-b" x="860" y="68" text-anchor="middle">DeepSeek API</text>
+<text class="t-s" x="860" y="85" text-anchor="middle">对话模型 · OpenAI 兼容</text>
+<rect class="box" x="760" y="102" width="200" height="44" rx="2"/>
+<text class="t-b" x="860" y="120" text-anchor="middle">Embedding 服务</text>
+<text class="t-s" x="860" y="137" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<rect class="zone-mid" x="740" y="176" width="240" height="124" rx="4"/>
+<text class="t-zone" x="756" y="196">外部 · 本地 Git 服务</text>
+<rect class="box-new" x="760" y="206" width="200" height="40" rx="2"/>
+<text class="t-b on-new" x="860" y="222" text-anchor="middle">Gitea · gitea:3000</text>
+<text class="t-s on-new" x="860" y="239" text-anchor="middle">REST API · 分支 / 提交 / PR</text>
+<rect class="box-new" x="760" y="252" width="200" height="40" rx="2"/>
+<text class="t-b on-new" x="860" y="268" text-anchor="middle">act_runner · Gitea Actions</text>
+<text class="t-m on-new" x="860" y="285" text-anchor="middle">回调 → api:8000/hooks/ci</text>
+<rect class="zone-low" x="740" y="316" width="240" height="90" rx="4"/>
+<text class="t-zone t-warn" x="756" y="336">隔离工作区 · 不可信</text>
+<rect class="box" x="760" y="346" width="200" height="52" rx="2"/>
+<text class="t-b" x="860" y="366" text-anchor="middle">run-xxxx/</text>
+<text class="t-s" x="860" y="386" text-anchor="middle">仓库副本 · CLI 子进程 · 无凭据</text>
+<path class="ln-brand" d="M680 130 V114 H728 V72 H756" marker-end="url(#ahb1)"/>
+<path class="ln-brand" d="M700 138 H756" marker-end="url(#ahb1)"/>
+<path class="ln-brand" d="M700 226 H756" marker-end="url(#ahb1)"/>
+<path class="ln-warm" d="M690 240 V257 H730 V372 H756" marker-end="url(#ahw1)"/>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v4 新增或扩展</span><span><i class="sw sw--hi"></i>可信区</span><span><i class="sw sw--low"></i>不可信区</span><span>青色：模型调用 / Git 操作 · 橙色虚线：工作区内执行</span></div>
+<figcaption>图 1 v4 分层架构。所有出向连线都从 Worker 发出：调模型、起 CLI 子进程、调 Gitea 建分支 / 提交 / PR、在隔离工作区执行。CI 结果反向回传：act_runner 跑完检查后经 Docker 内网直接 <code>POST http://api:8000/api/v1/hooks/ci</code>，平台不需要对外暴露端口。图中不画这条回调箭头，以 act_runner 与 API 框内的文字标注表示，完整链路见图 6。</figcaption></figure>
+</section>
+
+<!-- s3 -->
+<section class="prose" id="s3">
+<h2>3 v4.0 能力总览与文档导航</h2>
+<p>v4 的架构说明拆成四份文档，图号整组连续（图 1–图 7）。下表是能力到文档的索引；完整的模块、功能、组件表放在各子文档里。</p>
+<div class="table-wrap"><table>
+<tr><th>能力</th><th>负责层</th><th>详见</th></tr>
+<tr><td>统一 Runner 接口、HarnessRunner、CliExecutor（dsh / Codex 两条主线）</td><td>引擎（Worker）</td><td><a href="architecture-v4-executor.html">执行器与 CLI 接入</a>（图 2）</td></tr>
+<tr><td>代码任务初始化、影响面分析、变更边界守卫</td><td>API + 领域</td><td><a href="architecture-v4-git.html">代码任务与 Git 变更</a>（图 3）</td></tr>
+<tr><td>GitProvider（fake / gitea）、分支 / 提交 / PR、变更记录与回滚点</td><td>引擎（Worker）+ 数据</td><td><a href="architecture-v4-git.html">代码任务与 Git 变更</a></td></tr>
+<tr><td>背景：Gitea 平台、Gitea Actions、Webhook；本次选型与交互</td><td>外部组件</td><td><a href="architecture-v4-ci.html">CI 门禁与部署</a>（图 4、图 5）</td></tr>
+<tr><td>CI 质量门禁（local / FakeCI / Gitea Actions）、修复预算与状态机衔接</td><td>API + 引擎</td><td><a href="architecture-v4-ci.html">CI 门禁与部署</a>（图 6）</td></tr>
+<tr><td>部署（Gitea + act_runner）与配置项</td><td>部署</td><td><a href="architecture-v4-ci.html">CI 门禁与部署</a>（图 7）</td></tr>
+</table></div>
+<p>v4 新增的接口共四个：<code>POST /api/v1/requirements/{id}/code-tasks</code>、<code>POST /api/v1/hooks/ci</code>、<code>GET /api/v1/runs/{id}/diff</code>、<code>GET /api/v1/runs/{id}/changes</code>；既有路由只增字段不删减。各接口的前置条件与错误码见对应子文档。</p>
+</section>
+
+<!-- s4 -->
+<section class="prose" id="s4">
+<h2>4 测试与交付</h2>
+<h3>4.1 测试对照</h3>
+<div class="table-wrap"><table>
+<tr><th>测试场景</th><th>自动化测试</th><th>覆盖内容</th></tr>
+<tr><td>无确认规格包时代码任务 409 拒绝</td><td><code>test_code_tasks.py</code></td><td>前置校验；影响面 gaps 非空转人工；白名单外写入回滚</td></tr>
+<tr><td>Runner 三条路线：RunArtifact 结构一致</td><td><code>test_runner.py</code>、<code>test_cli_executor.py</code>（单元）</td><td>harness / cli-dsh / cli-codex；stdin 传任务、私有 HOME、Key 注入、进程树清理</td></tr>
+<tr><td>fake Git：分支 / 提交 / PR 字段落库</td><td><code>test_git.py</code></td><td>code_changes 完整；pr_url / head_sha 写回 runs</td></tr>
+<tr><td>CI fail → feedback；pass → awaiting_review；批准 → succeeded、需求 done</td><td><code>test_ci.py</code></td><td>完整交付链路；修复预算用尽转 handed_off；幂等（同一 SHA 二次回调不重复转移）</td></tr>
+<tr><td>diff 与变更记录接口</td><td><code>test_changes.py</code></td><td>GET /diff 与 /changes 响应结构；fake 与 gitea 两种 provider</td></tr>
+<tr><td>v1–v3 回归</td><td>既有 test_w1~w3_*.py</td><td>65 项（W1 15 + W2 21 + W3 29）原样通过</td></tr>
+</table></div>
+<p>离线命令：<code>GIT_PROVIDER=fake CI_PROVIDER=fake PROVIDER=fake RUN_MODE=inline EMBEDDING_PROVIDER=fake DATABASE_URL=sqlite:///./.test.db python -m pytest -q tests/acceptance tests/unit</code>，不依赖任何 Key 与 Docker 服务。</p>
+<h3>4.2 交付物</h3>
+<div class="table-wrap"><table>
+<tr><th>交付物</th><th>位置</th><th>内容</th></tr>
+<tr><td>参考实现</td><td><code>versions/v4-delivery/reference/</code></td><td>v3 reference + Runner 抽象 / CliExecutor / GitProvider / CI webhook / 迁移 003 / 前端变更视图</td></tr>
+<tr><td>设计原型</td><td><code>versions/v4-delivery/design/</code></td><td>创建代码任务弹窗 · 运行详情 diff / 回滚点三块 · 看板 CI 标记</td></tr>
+<tr><td>架构文档（4 份）</td><td><code>docs/architecture-v4.html</code>、<code>architecture-v4-executor.html</code>、<code>architecture-v4-git.html</code>、<code>architecture-v4-ci.html</code></td><td>总览 · 执行器与 CLI 接入 · 代码任务与 Git 变更 · CI 门禁与部署</td></tr>
+<tr><td>路线图</td><td><code>docs/roadmap.html</code></td><td>补 v4.0 行（主题「代码交付循环」，落点 Worker + Git + CI）</td></tr>
+</table></div>
+<h3>4.3 版本路线</h3>
+<div class="table-wrap"><table>
+<tr><th>版本</th><th>新增模块</th><th>落在哪一层</th></tr>
+<tr><td>v1.0</td><td>项目、需求、运行、成员校验，最小 Harness（含 4 个工具），交付循环状态机，研发助理，DeepSeek API 路线</td><td>全部四层的最小版本</td></tr>
+<tr><td>v2.0</td><td>知识导入与检索（pgvector）、引用与缺口、评估样例、规格包与版本锁定、分析 → 设计 → 评审顺序工作流、rag_query 只读工具</td><td>API + Worker + PostgreSQL</td></tr>
+<tr><td>v3.0</td><td>需求看板、工作台外壳、交付生命周期状态机（等待人工非终态）、代码评审批准 / 打回、人工接管</td><td>API + 前端 + 状态机</td></tr>
+<tr><td>v4.0</td><td>统一 Runner 接口与 CliExecutor（dsh / Codex）、代码任务初始化与影响面分析、GitProvider（fake / gitea）、CI 质量门禁与 webhook、变更记录与回滚点</td><td>Worker + Git + CI</td></tr>
+</table></div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v4.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>

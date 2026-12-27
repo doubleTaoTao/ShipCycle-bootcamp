@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v4 · CI 门禁与部署</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#14532d;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;grid-template-columns:minmax(0,1fr);gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.life{stroke:var(--line);stroke-dasharray:3 5}
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:0 0 12px}
+.docnav a{color:var(--muted);text-decoration:none;padding:2px 9px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface)}
+.docnav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.docnav a.cur{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4px;padding:10px 12px;overflow-x:auto;font:12px/1.55 var(--font-mono);margin:0 0 8px}
+@media(max-width:1280px){.sidenav{display:none}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 背景：Gitea 与 CI</a>
+  <a href="#s2">2 CI 质量门禁</a>
+  <a href="#s3">3 关键时序</a>
+  <a href="#s4">4 部署与配置</a>
+</nav>
+<main class="page">
+
+<header class="prose">
+<nav class="docnav" aria-label="v4 文档组">
+  <a href="architecture-v4.html">总览</a>
+  <a href="architecture-v4-executor.html">执行器与 CLI 接入</a>
+  <a href="architecture-v4-git.html">代码任务与 Git 变更</a>
+  <a class="cur" href="architecture-v4-ci.html">CI 门禁与部署</a>
+</nav>
+<p class="eyebrow">ShipCycle · v4.0 · CI 门禁与部署</p>
+<h1>CI 门禁与部署</h1>
+<p class="lede">本文先介绍 v4 用到的外部组件——Gitea 平台、Gitea Actions 与 Webhook——再讲 ShipCycle 的 CI 质量门禁：<code>CI_PROVIDER=local</code> 时本地关卡结果即 CI 结论（默认，离线验收与 v3 行为一致）；<code>fake</code> / <code>gitea</code> 时运行停在 <code>verifying</code> 等 CI 回传，由 <code>apply_ci_result</code> 统一处理，失败进修复循环、预算用尽转人工。本文是 v4 架构文档组的第四份，含图 4–图 7。</p>
+<p><span class="badge">v4.0 · CI 门禁与部署</span></p>
+</header>
+
+<!-- s1 -->
+<section id="s1">
+<div class="prose">
+<h2>1 背景：Gitea、Gitea Actions 与 Webhook</h2>
+<h3>1.1 Gitea 平台</h3>
+<p>Gitea 是用 Go 写的轻量自托管 Git 服务，单个二进制或单个容器即可运行：Web UI 与 REST API 共用同一个端口（默认 3000），仓库以 git 裸库的形式存在数据卷里，元数据存 SQLite（也可换 PostgreSQL / MySQL），内置用户与组织、Issue、Pull Request、分支与标签、Actions。ShipCycle 里以 <code>gitea/gitea:1.21</code> 容器运行，宿主机映射 3000 端口，数据卷 <code>gitea_data</code>；平台只通过 REST API 访问它（<code>GITEA_TOKEN</code> 鉴权），不直接读写它的数据库。</p>
+<h3>1.2 Gitea 平台架构图</h3>
+</div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 380" role="img" aria-label="Gitea 平台架构">
+<defs>
+<marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-mid" x="20" y="20" width="600" height="330" rx="4"/>
+<text class="t-zone" x="36" y="42">Gitea 服务 · gitea/gitea:1.21 · :3000</text>
+<rect class="box" x="40" y="58" width="180" height="78" rx="2"/>
+<text class="t-b" x="130" y="82" text-anchor="middle">Web UI · REST API</text>
+<text class="t-s" x="130" y="101" text-anchor="middle">仓库 · 分支 · PR · Issue</text>
+<text class="t-s" x="130" y="119" text-anchor="middle">token 鉴权</text>
+<rect class="box" x="250" y="58" width="170" height="78" rx="2"/>
+<text class="t-b" x="335" y="82" text-anchor="middle">核心服务</text>
+<text class="t-s" x="335" y="101" text-anchor="middle">仓库 · 分支 · PR</text>
+<text class="t-s" x="335" y="119" text-anchor="middle">用户 / 组织</text>
+<rect class="box-new" x="450" y="58" width="150" height="78" rx="2"/>
+<text class="t-b on-new" x="525" y="82" text-anchor="middle">Actions 调度</text>
+<text class="t-s on-new" x="525" y="101" text-anchor="middle">读工作流定义</text>
+<text class="t-s on-new" x="525" y="119" text-anchor="middle">派发 job</text>
+<rect class="box" x="40" y="176" width="240" height="90" rx="2"/>
+<text class="t-b" x="160" y="200" text-anchor="middle">存储 · gitea_data 卷</text>
+<text class="t-s" x="160" y="220" text-anchor="middle">repositories/（git 裸库）</text>
+<text class="t-s" x="160" y="240" text-anchor="middle">SQLite · 配置</text>
+<rect class="box-new" x="310" y="176" width="290" height="90" rx="2"/>
+<text class="t-b on-new" x="455" y="200" text-anchor="middle">工作流文件</text>
+<text class="t-m on-new" x="455" y="220" text-anchor="middle">.gitea/workflows/ci.yml</text>
+<text class="t-m on-new" x="455" y="240" text-anchor="middle">on: pull_request</text>
+<path class="ln" d="M220 97 H246" marker-end="url(#ah4)"/>
+<path class="ln" d="M420 97 H446" marker-end="url(#ah4)"/>
+<path class="ln" d="M335 136 V172" marker-end="url(#ah4)"/>
+<path class="ln" d="M525 136 V172" marker-end="url(#ah4)"/>
+<rect class="zone-mid" x="660" y="20" width="320" height="330" rx="4"/>
+<text class="t-zone" x="676" y="42">act_runner · Gitea Actions 执行器</text>
+<rect class="box-new" x="680" y="58" width="280" height="58" rx="2"/>
+<text class="t-b on-new" x="820" y="82" text-anchor="middle">注册到 Gitea（label: docker）</text>
+<text class="t-s on-new" x="820" y="101" text-anchor="middle">拉取待执行的 job</text>
+<rect class="box-new" x="680" y="140" width="280" height="70" rx="2"/>
+<text class="t-b on-new" x="820" y="164" text-anchor="middle">按 steps 起容器执行</text>
+<text class="t-s on-new" x="820" y="184" text-anchor="middle">工作区 = 仓库检出</text>
+<text class="t-s on-new" x="820" y="200" text-anchor="middle">compileall · ruff · pytest · 契约</text>
+<rect class="box-new" x="680" y="234" width="280" height="56" rx="2"/>
+<text class="t-b on-new" x="820" y="258" text-anchor="middle">回写日志与状态到 Gitea</text>
+<text class="t-s on-new" x="820" y="277" text-anchor="middle">PR 上显示检查结果</text>
+<path class="ln-brand" d="M600 97 H676" marker-end="url(#ahb4)"/>
+<text class="t-s on-new" x="638" y="89" text-anchor="middle">派发 job</text>
+<path class="ln" d="M820 116 V136" marker-end="url(#ah4)"/>
+<path class="ln" d="M820 210 V230" marker-end="url(#ah4)"/>
+<text class="t-s" x="20" y="370">ShipCycle 通过 REST API 与 Gitea 交互，不直接读写它的数据库；交互时序见图 5。</text>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v4 引入 / 扩展</span><span><i class="sw sw--hi"></i>可信区</span></div>
+<figcaption>图 4 Gitea 平台架构（简化）。Web UI 与 REST API 共用 :3000；核心服务管仓库、分支、PR、用户与组织；Actions 调度读取仓库里的工作流定义并把 job 派给 act_runner；act_runner 按 steps 起容器执行，再把日志与状态回写到 Gitea。</figcaption></figure>
+
+<div class="prose">
+<h3>1.3 本次选型</h3>
+<div class="table-wrap"><table>
+<tr><th>选项</th><th>结论</th><th>理由</th></tr>
+<tr><td>GitHub 托管</td><td>不采用</td><td>国内网络不稳定；离线验收不应依赖外网</td></tr>
+<tr><td>GitLab 自托管</td><td>不采用</td><td>组件多（Rails、PostgreSQL、Redis、Gitaly、Sidekiq 等），单机资源占用大，对 MVP 过重</td></tr>
+<tr><td><b>Gitea 自托管</b></td><td>采用（<code>GIT_PROVIDER=gitea</code>）</td><td>单容器加一个 act_runner；Go 单二进制；REST API 与 GitHub 结构接近，后续迁移成本低；Actions 语法兼容 GitHub Actions；完全本地，离线可复现</td></tr>
+<tr><td><code>fake</code> provider</td><td>采用（默认，<code>GIT_PROVIDER=fake</code>）</td><td>不需要任何容器，单测与离线验收可重复</td></tr>
+</table></div>
+<p>选型原则：离线可重复、容器少、API 简单、后续可迁移。</p>
+
+<h3>1.4 Gitea 与 ShipCycle 的交互</h3>
+<p>出向调用全部由 Worker 发起，回调由 act_runner 经 Docker 内网发到 API：</p>
+<ol>
+  <li>Worker 调 REST API 建分支并提交文件：<code>POST /repos/{o}/{r}/contents</code>，新分支用 <code>new_branch</code></li>
+  <li>Worker 调 REST API 开 PR：<code>POST /pulls</code>；<code>pr_url</code>、<code>head_sha</code> 写回 <code>runs</code></li>
+  <li>PR 触发仓库里的 <code>.gitea/workflows/ci.yml</code></li>
+  <li>act_runner 执行 steps：compileall / ruff / pytest / 契约</li>
+  <li>工作流末步 <code>curl</code> 回调 <code>POST http://api:8000/api/v1/hooks/ci</code>（<code>X-Hook-Token</code>）</li>
+  <li>API 调 <code>apply_ci_result</code> 驱动运行状态转移</li>
+</ol>
+<h3>1.5 Gitea 与 ShipCycle 交互图</h3>
+</div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 520" role="img" aria-label="Gitea 与 ShipCycle 交互时序">
+<defs>
+<marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<g>
+<rect class="box" x="30" y="20" width="128" height="36" rx="2"/><text class="t-b" x="94" y="43" text-anchor="middle">Worker</text>
+<rect class="box-new" x="230" y="20" width="128" height="36" rx="2"/><text class="t-b on-new" x="294" y="43" text-anchor="middle">Gitea</text>
+<rect class="box-new" x="430" y="20" width="128" height="36" rx="2"/><text class="t-b on-new" x="494" y="43" text-anchor="middle">act_runner</text>
+<rect class="box-new" x="630" y="20" width="128" height="36" rx="2"/><text class="t-b on-new" x="694" y="43" text-anchor="middle">ShipCycle API</text>
+<rect class="box" x="830" y="20" width="128" height="36" rx="2"/><text class="t-b" x="894" y="43" text-anchor="middle">PostgreSQL</text>
+</g>
+<path class="life" d="M94 56 V500 M294 56 V500 M494 56 V500 M694 56 V500 M894 56 V500"/>
+<text class="t-s" x="194" y="90" text-anchor="middle">① POST /contents · 新分支 ai/run-{n}</text>
+<path class="ln-brand" d="M94 96 H290" marker-end="url(#ahb5)"/>
+<text class="t-s" x="194" y="122" text-anchor="middle">② 201 · commit sha</text>
+<path class="ln-ret" d="M294 128 H98" marker-end="url(#ah5)"/>
+<text class="t-s" x="194" y="154" text-anchor="middle">③ POST /pulls · ai/run-{n} → main</text>
+<path class="ln-brand" d="M94 160 H290" marker-end="url(#ahb5)"/>
+<text class="t-s" x="194" y="186" text-anchor="middle">④ 201 · PR #12 · head_sha</text>
+<path class="ln-ret" d="M294 192 H98" marker-end="url(#ah5)"/>
+<text class="t-s" x="394" y="218" text-anchor="middle">⑤ pull_request 事件 · 派发 job</text>
+<path class="ln" d="M294 224 H490" marker-end="url(#ah5)"/>
+<rect x="420" y="240" width="560" height="236" rx="4" fill="none" stroke="var(--brand-line)" stroke-dasharray="4 4"/>
+<text class="t-m" x="432" y="258">act_runner · .gitea/workflows/ci.yml（on: pull_request）</text>
+<text class="t-s t-warn" x="554" y="282">⑥ 检出仓库 → compileall · ruff → pytest · 契约</text>
+<path class="ln-warm" d="M494 276 H544 V296 H498" marker-end="url(#ahw5)"/>
+<text class="t-s" x="594" y="326" text-anchor="middle">⑦ POST /api/v1/hooks/ci · X-Hook-Token</text>
+<path class="ln-brand" d="M494 332 H690" marker-end="url(#ahb5)"/>
+<text class="t-s" x="754" y="366">⑧ apply_ci_result · ci_ref 幂等</text>
+<path class="ln" d="M694 360 H744 V380 H698" marker-end="url(#ah5)"/>
+<text class="t-s" x="794" y="410" text-anchor="middle">⑨ 写 run：pass → awaiting_review · fail → feedback</text>
+<path class="ln" d="M694 416 H890" marker-end="url(#ah5)"/>
+<text class="t-s" x="594" y="448" text-anchor="middle">⑩ 200 · 已受理</text>
+<path class="ln-ret" d="M694 454 H498" marker-end="url(#ah5)"/>
+</svg></div>
+<div class="legend"><span>实线：调用 · 青色：Git 与回调调用 · 橙色虚线：工作流内执行 · 灰色虚线：返回</span></div>
+<figcaption>图 5 Gitea 与 ShipCycle 交互时序。Worker 经 GitProvider 调 REST API 建分支、提交、开 PR（①–④）；PR 事件由 Gitea 派发给 act_runner（⑤），按工作流执行检查（⑥），最后一步经 Docker 内网回调平台 <code>/hooks/ci</code>（⑦）；<code>apply_ci_result</code> 校验 ci_ref 后写 run 状态（⑧–⑨），再向 act_runner 返回 200（⑩）。</figcaption></figure>
+
+<div class="prose">
+<h3>1.6 Gitea Actions 的作用</h3>
+<ul>
+  <li><b>提交后的独立检查</b>：PR 一开出就触发工作流，不依赖平台的本地关卡</li>
+  <li><b>调度与执行分离</b>：Gitea 负责调度，act_runner 负责起容器跑 steps，日志与状态回写到 PR</li>
+  <li><b>工作流即配置</b>：文件放在仓库 <code>.gitea/workflows/ci.yml</code>，语法兼容 GitHub Actions，用 <code>on: pull_request</code> 触发</li>
+  <li><b>本项目工作流</b>：依次跑 compileall、ruff、pytest、契约，每步记录是否通过</li>
+  <li><b>结论回传</b>：末步把 <code>conclusion</code> 与 <code>failed_steps</code> POST 给平台，作为下一轮修复的反馈</li>
+  <li><b>网络</b>：act_runner 配置 <code>container.network: shipcycle-v4_default</code>，作业容器才能解析 <code>api</code> 并回调</li>
+</ul>
+
+<h3>1.7 Webhook：概念、作用与本项目位置</h3>
+<div class="table-wrap"><table>
+<tr><th>方面</th><th>说明</th></tr>
+<tr><td>概念</td><td>Webhook 是「事件发生时由 Gitea 主动向预先配置的 URL 发 HTTP POST（JSON）」的机制；在仓库或组织设置里配置，通常带 secret 用于校验来源</td></tr>
+<tr><td>作用</td><td>让外部系统在 push、PR、检查状态变化时被通知，不需要轮询</td></tr>
+<tr><td>本项目位置</td><td>平台接收 CI 结论的回调入口是 <code>POST /api/v1/hooks/ci</code>（校验 <code>X-Hook-Token</code>，处理函数 <code>apply_ci_result</code>）。当前由 Actions 工作流末步 <code>curl</code> 调用，而不是 Gitea 原生 webhook：工作流能直接给出 <code>conclusion</code> 与 <code>failed_steps</code>，也不用在 Gitea 侧另配 webhook。若改用原生 webhook，Gitea 发的是 PR / 状态事件，平台还要再查一次 status API</td></tr>
+</table></div>
+</div>
+</section>
+
+<!-- s2 -->
+<section id="s2">
+<div class="prose"><h2>2 CI 质量门禁</h2>
+<p>关卡在 <code>engine/verify.py</code> 按 <code>structure → compile → ruff → pytest → contract</code> 顺序执行，首个失败即返回：结构关看 Runner 是否正常完成；编译关 <code>python -m compileall -q .</code>；ruff 与 pytest 沿用工作区白名单命令；契约关核对规格包 <code>contract.errors[*].code</code> 是否都出现在本轮改动的文件内容里。本地关卡全部通过后，由 <code>publish_changes</code> 提交并进入 CI 判定：</p>
+<div class="table-wrap"><table>
+<tr><th><code>CI_PROVIDER</code></th><th>提交后的行为</th><th>用途</th></tr>
+<tr><td><code>local</code>（默认）</td><td>本地关卡即结论：写 <code>run.ci_ref = {"head_sha", "conclusion": "pass", "source": "local"}</code>，Run 进 <code>awaiting_review</code>（与 v3 相同）</td><td>离线验收、单测、无 CI 环境</td></tr>
+<tr><td><code>fake</code></td><td>发 <code>ci.waiting</code> 事件，Run 停在 <code>verifying</code>；验收调 <code>inject_ci(run_id, conclusion, failed_steps)</code> 注入结果</td><td>离线验证 CI 门禁与修复链路</td></tr>
+<tr><td><code>gitea</code></td><td>同 <code>fake</code> 停在 <code>verifying</code>；PR 触发 Gitea Actions，act_runner 跑完后回调 <code>POST /api/v1/hooks/ci</code></td><td>真实 Gitea 联调</td></tr>
+</table></div>
+<p><code>apply_ci_result(s, run, head_sha, conclusion, failed_steps, source)</code> 是 webhook 与 FakeCI 共用的唯一处理函数，按顺序判定：</p>
+<div class="table-wrap"><table>
+<tr><th>条件</th><th>结果</th></tr>
+<tr><td><code>run.kind != "code"</code></td><td>409 <code>CI_NOT_CODE_RUN</code></td></tr>
+<tr><td><code>ci_ref</code> 的 <code>(head_sha, conclusion)</code> 与本次相同</td><td><code>noop</code>，返回 200，不写库</td></tr>
+<tr><td><code>head_sha != run.head_sha</code></td><td>409 <code>CI_STALE</code>（旧提交的回调）</td></tr>
+<tr><td><code>run.state != "verifying"</code></td><td>409 <code>CI_NOT_WAITING</code>（已取消、已批准等迟到回调）</td></tr>
+<tr><td><code>conclusion == "pass"</code></td><td>写 <code>ci_ref</code>，<code>→ AWAITING_REVIEW</code>，原因「CI 通过」</td></tr>
+<tr><td><code>conclusion == "fail"</code> 且修复次数未达上限</td><td>写 <code>ci_ref</code>，本轮 Cycle 的 <code>decision</code> 改为 <code>repair</code>（计入修复预算），<code>→ FEEDBACK → REPAIRING</code>，失败项作为下一轮反馈，重新投递运行</td></tr>
+<tr><td><code>conclusion == "fail"</code> 且预算用尽</td><td>写 <code>ci_ref</code>，本轮 Cycle 的 <code>decision</code> 改为 <code>handoff</code>，<code>→ FEEDBACK → HANDED_OFF</code>，原因「CI 未通过，修复次数已达上限 {max_repairs}」</td></tr>
+</table></div>
+<p><code>POST /api/v1/hooks/ci</code> 请求头带 <code>X-Hook-Token</code>，与 <code>CI_HOOK_TOKEN</code> 比对；服务端未配置 token、缺失或不等一律 401 <code>HOOK_UNAUTHORIZED</code>。载荷：<code>{"run_id", "head_sha", "conclusion": "pass"|"fail", "failed_steps": []}</code>（其他取值 422）。该路由不使用开发身份头。Gitea 与平台同处 Docker bridge 网络，回调地址 <code>http://api:8000/api/v1/hooks/ci</code> 走容器内网，不经宿主机网卡，平台不需要对外暴露端口。</p>
+<h3>2.1 CI 质量门禁与 webhook 链路图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 240" role="img" aria-label="CI 质量门禁与 webhook 链路">
+<defs>
+<marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="20" y="80" width="130" height="80" rx="2"/>
+<text class="t-b" x="85" y="112" text-anchor="middle">PR 开出</text>
+<text class="t-s" x="85" y="132" text-anchor="middle">head_sha 写库</text>
+<rect class="box-new" x="190" y="80" width="150" height="80" rx="2"/>
+<text class="t-b on-new" x="265" y="108" text-anchor="middle">Gitea Actions</text>
+<text class="t-s on-new" x="265" y="128" text-anchor="middle">compileall · ruff</text>
+<text class="t-s on-new" x="265" y="148" text-anchor="middle">pytest · 契约</text>
+<rect class="box-new" x="390" y="80" width="160" height="80" rx="2"/>
+<text class="t-b on-new" x="470" y="108" text-anchor="middle">POST /hooks/ci</text>
+<text class="t-s on-new" x="470" y="128" text-anchor="middle">Docker 内网</text>
+<text class="t-s on-new" x="470" y="148" text-anchor="middle">ci_ref 幂等校验</text>
+<rect class="box-new" x="600" y="40" width="160" height="160" rx="2"/>
+<text class="t-b on-new" x="680" y="68" text-anchor="middle">apply_ci_result</text>
+<text class="t-s on-new" x="680" y="92" text-anchor="middle">fail →</text>
+<text class="t-s on-new" x="680" y="110" text-anchor="middle">feedback → repairing</text>
+<text class="t-s on-new" x="680" y="128" text-anchor="middle">预算用尽 → handed_off</text>
+<text class="t-s on-new" x="680" y="156" text-anchor="middle">pass →</text>
+<text class="t-s on-new" x="680" y="174" text-anchor="middle">awaiting_review</text>
+<rect class="box" x="800" y="100" width="160" height="40" rx="2"/>
+<text class="t-m" x="880" y="126" text-anchor="middle">FakeCI（离线验收）</text>
+<path class="ln" d="M150 120 H186" marker-end="url(#ah6)"/>
+<path class="ln-brand" d="M340 120 H386" marker-end="url(#ahb6)"/>
+<path class="ln-brand" d="M550 120 H596" marker-end="url(#ahb6)"/>
+<path class="ln" d="M800 120 H764" marker-end="url(#ah6)"/>
+</svg></div>
+<figcaption>图 6 CI 质量门禁与 webhook 链路。Gitea act_runner 执行完后通过 Docker 内网回调平台；FakeCI 在离线验收时直接注入结果，两条路径共用同一个 <code>apply_ci_result</code> 处理函数。<code>CI_PROVIDER=local</code> 时不经过本图，本地关卡结果直接作为 CI 结论。</figcaption></figure>
+</section>
+
+<!-- s3 -->
+<section id="s3">
+<div class="prose"><h2>3 关键时序</h2>
+<h3>3.1 CI 失败修复时序</h3>
+<div class="table-wrap"><table>
+<tr><th>步骤</th><th>参与方</th><th>发生什么</th></tr>
+<tr><td>1</td><td>Gitea act_runner / FakeCI</td><td>回调 <code>POST /hooks/ci</code>，<code>conclusion=fail</code>，<code>failed_steps</code></td></tr>
+<tr><td>2</td><td>API</td><td><code>apply_ci_result</code>：写 <code>ci_ref</code>，本轮 Cycle <code>decision=repair</code>，Run <code>feedback</code>，失败项写事件</td></tr>
+<tr><td>3</td><td>Worker</td><td>修复次数未用尽：<code>repairing → executing</code>，带失败理由重新执行下一轮 Cycle</td></tr>
+<tr><td>4</td><td>Worker</td><td>新一轮关卡通过后再次提交、开 PR 并等待 CI</td></tr>
+<tr><td>5</td><td>API</td><td>修复次数用尽：<code>feedback → handed_off</code>，停止，等人接管</td></tr>
+</table></div>
+</div>
+</section>
+
+<!-- s4 -->
+<section id="s4">
+<div class="prose"><h2>4 部署与配置</h2>
+<p>在 v3.0 的 Compose 基础上追加 <code>gitea</code> 与 <code>act_runner</code> 两个服务，二者挂在 <code>gitea</code> profile 下，默认 <code>docker compose up</code> 不启动。<code>GIT_PROVIDER=fake</code>（默认）时不启动 Gitea，离线验收全程可用；<code>GIT_PROVIDER=gitea</code> 时补填 <code>GITEA_URL</code> 和 <code>GITEA_TOKEN</code>，其余配置不变。</p>
+<h3>4.1 Compose 部署图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 330" role="img" aria-label="v4 Compose 部署">
+<defs>
+<marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-mid" x="20" y="20" width="700" height="280" rx="4"/>
+<text class="t-zone" x="36" y="40">docker compose · 网络 shipcycle</text>
+<rect class="box" x="40" y="60" width="110" height="80" rx="2"/><text class="t-b" x="95" y="90" text-anchor="middle">web</text><text class="t-m" x="95" y="110" text-anchor="middle">:5173 → 宿主机</text><text class="t-s" x="95" y="128" text-anchor="middle">React 构建产物</text>
+<rect class="box-new" x="170" y="60" width="120" height="80" rx="2"/><text class="t-b on-new" x="230" y="90" text-anchor="middle">api</text><text class="t-m on-new" x="230" y="110" text-anchor="middle">:8000 → 宿主机</text><text class="t-s on-new" x="230" y="128" text-anchor="middle">含 /hooks/ci</text>
+<rect class="box" x="310" y="60" width="90" height="80" rx="2"/><text class="t-b" x="355" y="96" text-anchor="middle">redis</text><text class="t-m" x="355" y="118" text-anchor="middle">redis:7</text>
+<rect class="box-new" x="420" y="60" width="140" height="80" rx="2"/><text class="t-b on-new" x="490" y="90" text-anchor="middle">worker</text><text class="t-m on-new" x="490" y="110" text-anchor="middle">rq worker runs</text><text class="t-s on-new" x="490" y="128" text-anchor="middle">Runner · GitProvider</text>
+<rect class="box" x="40" y="190" width="110" height="90" rx="2"/><text class="t-b" x="95" y="214" text-anchor="middle">volumes</text><text class="t-m" x="95" y="234" text-anchor="middle">pgdata/</text><text class="t-m" x="95" y="252" text-anchor="middle">workspaces/</text><text class="t-m" x="95" y="270" text-anchor="middle">gitea_data/</text>
+<rect class="box" x="170" y="190" width="230" height="70" rx="2"/><text class="t-b" x="285" y="218" text-anchor="middle">postgres</text><text class="t-m" x="285" y="240" text-anchor="middle">pgvector/pg16 · 内部</text>
+<rect class="box-new" x="420" y="190" width="140" height="70" rx="2"/><text class="t-b on-new" x="490" y="214" text-anchor="middle">gitea</text><text class="t-m on-new" x="490" y="232" text-anchor="middle">:3000 → 宿主机</text><text class="t-m on-new" x="490" y="250" text-anchor="middle">gitea/gitea:1.21</text>
+<rect class="box-new" x="580" y="190" width="120" height="80" rx="2"/><text class="t-b on-new" x="640" y="214" text-anchor="middle">act_runner</text><text class="t-s on-new" x="640" y="234" text-anchor="middle">PR 触发 CI</text><text class="t-m on-new" x="640" y="254" text-anchor="middle">回调 → api:8000</text>
+<path class="ln" d="M150 100 H166" marker-end="url(#ah7)"/>
+<path class="ln" d="M290 100 H306" marker-end="url(#ah7)"/>
+<path class="ln" d="M400 100 H416" marker-end="url(#ah7)"/>
+<path class="ln" d="M230 140 V186" marker-end="url(#ah7)"/>
+<path class="ln" d="M430 140 V165 H380 V186" marker-end="url(#ah7)"/>
+<path class="ln-brand" d="M490 140 V186" marker-end="url(#ahb7)"/>
+<path class="ln" d="M560 225 H576" marker-end="url(#ah7)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="150" rx="4"/>
+<text class="t-zone" x="756" y="40">外部服务</text>
+<rect class="box" x="760" y="52" width="200" height="46" rx="2"/><text class="t-b" x="860" y="72" text-anchor="middle">DeepSeek API</text><text class="t-s" x="860" y="90" text-anchor="middle">对话模型</text>
+<rect class="box" x="760" y="110" width="200" height="46" rx="2"/><text class="t-b" x="860" y="130" text-anchor="middle">Embedding 服务（v2）</text><text class="t-s" x="860" y="148" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<path class="ln-brand" d="M560 75 H756" marker-end="url(#ahb7)"/>
+<path class="ln-brand" d="M560 133 H756" marker-end="url(#ahb7)"/>
+<rect class="zone-low" x="740" y="190" width="240" height="120" rx="4"/>
+<text class="t-zone t-warn" x="756" y="212">配置</text>
+<text class="t-m" x="756" y="236">GIT_PROVIDER fake | gitea</text>
+<text class="t-m" x="756" y="256">GITEA_TOKEN → worker</text>
+<text class="t-m" x="756" y="276">CI_HOOK_TOKEN → api</text>
+<text class="t-s" x="756" y="298">.env 不入库 · fake 时不启 gitea</text>
+</svg></div>
+<figcaption>图 7 v4 Compose 部署。在 v3 基础上新增 gitea（:3000）与 act_runner 两个服务，与平台同处 shipcycle 网络。worker 调 gitea 建分支、提交、开 PR；PR 触发 act_runner 跑检查，结果经内网回调 api 的 <code>/hooks/ci</code>（图中以文字标注，不画回调箭头）。<code>GIT_PROVIDER=fake</code> 时两个服务都不需要启动；<code>GITEA_TOKEN</code> 只注入 worker。</figcaption></figure>
+
+<div class="prose">
+<h3>4.2 配置项</h3>
+<div class="table-wrap"><table>
+<tr><th>设置</th><th>环境变量</th><th>默认</th><th>说明</th></tr>
+<tr><td>Git Provider</td><td><code>GIT_PROVIDER</code></td><td><code>fake</code></td><td><code>fake</code> / <code>gitea</code></td></tr>
+<tr><td>Gitea 地址</td><td><code>GITEA_URL</code></td><td><code>http://gitea:3000</code></td><td>Docker 内网地址，不对外暴露</td></tr>
+<tr><td>Gitea Token</td><td><code>GITEA_TOKEN</code></td><td><code>""</code></td><td>管理员 token，只注入 worker</td></tr>
+<tr><td>Gitea 公开地址</td><td><code>GITEA_PUBLIC_URL</code></td><td><code>http://localhost:3000</code></td><td>PR diff 链接前缀</td></tr>
+<tr><td>平台公开地址</td><td><code>PUBLIC_BASE_URL</code></td><td><code>http://localhost:5173</code></td><td>PR 正文里需求 / 规格包 / 运行链接的前缀</td></tr>
+<tr><td>CI 来源</td><td><code>CI_PROVIDER</code></td><td><code>local</code></td><td><code>local</code> / <code>fake</code> / <code>gitea</code></td></tr>
+<tr><td>CI hook secret</td><td><code>CI_HOOK_TOKEN</code></td><td><code>""</code></td><td>与 Gitea webhook secret 一致，校验 <code>X-Hook-Token</code>；为空时 <code>/hooks/ci</code> 一律 401</td></tr>
+<tr><td>Runner 默认值</td><td><code>RUNNER_DEFAULT</code></td><td><code>harness</code></td><td><code>harness</code> / <code>cli-dsh</code> / <code>cli-codex</code></td></tr>
+<tr><td>dsh 二进制</td><td><code>CLI_DSH_BIN</code></td><td><code>dsh</code></td><td>可填绝对路径；本机为 <code>D:\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd</code></td></tr>
+<tr><td>Codex 二进制</td><td><code>CLI_CODEX_BIN</code></td><td><code>codex</code></td><td>本机为 <code>D:\Codex\bin\codex.exe</code></td></tr>
+<tr><td>CLI 总超时 / 无输出超时</td><td><code>CLI_TIMEOUT_S</code> / <code>CLI_STALL_S</code></td><td><code>600</code> / <code>300</code></td><td>分开报 timeout；codex 在 Windows 上写文件较慢，可调大</td></tr>
+<tr><td>Codex Key</td><td><code>CLI_CODEX_API_KEY</code></td><td><code>""</code></td><td>为空时沿用宿主 <code>CODEX_HOME</code> 的登录；非空时注入私有 HOME</td></tr>
+<tr><td>DeepSeek Key</td><td><code>DEEPSEEK_API_KEY</code></td><td><code>""</code></td><td>Harness 与 <code>cli-dsh</code> 共用；只放 <code>.env</code></td></tr>
+</table></div>
+</div>
+</section>
+
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v4.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>
