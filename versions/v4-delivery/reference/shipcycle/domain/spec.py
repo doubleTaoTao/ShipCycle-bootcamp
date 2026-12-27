@@ -188,13 +188,24 @@ def gate_feedback(errors: list[dict]) -> str:
             + "\n只修正这些问题，其余保持不变，重新输出完整 json。")
 
 
-def review_feedback(output: dict) -> str:
-    blockers = blocking_issues(output)
+def _blocker_lines(blockers: list[dict]) -> list[str]:
     lines = []
     for i, b in enumerate(blockers, 1):
         refs = "、".join(str(r) for r in (b.get("evidence_refs") or [])) or "无"
         lines.append(f"{i}. [{b.get('severity')}] {b.get('area')}：{b.get('description')}"
                      f"（建议：{b.get('suggestion') or '无'}；证据：{refs}）")
+    return lines
+
+
+# 复审限定范围：不给这条规则时，真实模型每轮都会从头挑出新的 blocker，修订永远不收敛
+RE_REVIEW_RULE = (
+    "这是修订后的复审。先逐条核对上面的阻断问题是否已在本轮设计中解决：已解决的不再列出，"
+    "未解决的继续标为 blocker。只有本轮设计修改新引入的严重缺陷才能新标 blocker；"
+    "上一轮已存在但当时未指出的问题，最高标为 major。")
+
+
+def review_feedback(output: dict) -> str:
+    lines = _blocker_lines(blocking_issues(output))
     return ("评审提出了阻断问题，需要修改设计：\n" + "\n".join(lines)
             + "\n请修改设计，解决全部阻断问题后重新输出完整 json。")
 
@@ -298,7 +309,7 @@ SYSTEM_PROMPTS = {"analyze": ANALYZE_SYSTEM, "design": DESIGN_SYSTEM, "review": 
 
 
 def build_messages(step_key: str, req: dict, outputs: dict[str, dict], evidence: list[dict],
-                   feedback: str | None) -> list[dict]:
+                   feedback: str | None, previous_blockers: list[dict] | None = None) -> list[dict]:
     lines = ["## 需求信息", f"- 标题：{req.get('title', '')}", f"- 原始描述：{req.get('raw_text', '')}"]
     if req.get("user_story"):
         lines.append(f"- 已采纳澄清 · 用户故事：{req['user_story']}")
@@ -312,6 +323,8 @@ def build_messages(step_key: str, req: dict, outputs: dict[str, dict], evidence:
     lines += ["", "## 证据包", format_evidence(evidence)]
     if feedback:
         lines += ["", "## 上一轮反馈", feedback]
+    if step_key == "review" and previous_blockers:
+        lines += ["", "## 上一轮阻断问题", *_blocker_lines(previous_blockers), "", RE_REVIEW_RULE]
     return [{"role": "system", "content": SYSTEM_PROMPTS[step_key]}, {"role": "user", "content": "\n".join(lines)}]
 
 

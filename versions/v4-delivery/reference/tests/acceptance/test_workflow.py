@@ -115,6 +115,17 @@ def test_review_blockers_trigger_design_revision(api, script_provider):
     assert "幂等" in (steps["design"]["attempts"][1]["feedback"] or "")
 
 
+def test_rereview_receives_previous_blockers(api, script_provider):
+    u = api("daniel")
+    req = _new_req(u)
+    p = script_provider(_resp(ANALYZE), _resp(DESIGN), _resp(BLOCKED), _resp(DESIGN), _resp(REVIEW))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "awaiting_review"
+    first_review, second_review = p.calls[2][1]["content"], p.calls[4][1]["content"]
+    assert "上一轮阻断问题" not in first_review
+    assert "## 上一轮阻断问题" in second_review and "接口未要求 Idempotency-Key" in second_review
+
+
 def test_gap_pauses_and_resume_continues(api, script_provider, monkeypatch):
     u = api("daniel")
     req = _new_req(u)

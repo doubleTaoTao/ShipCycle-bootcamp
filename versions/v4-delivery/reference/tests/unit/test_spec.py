@@ -1,6 +1,6 @@
 import json
 
-from shipcycle.domain.spec import blocking_issues, validate_step
+from shipcycle.domain.spec import blocking_issues, build_messages, validate_step
 
 ANALYZE = {
     "user_story": "作为客服专员，我希望发起退款时校验金额不超过可退余额，以便避免超额退款造成资损。",
@@ -120,3 +120,19 @@ def test_assemble_spec_merges_and_renumbers_overlapping_evidence():
     assert [c["ref"] for c in merged] == [1, 2, 3, 4]
     assert content["citations"] == {"analyze": [2], "design": [2, 3], "review": [4]}
     assert content["review"]["issues"][0]["evidence_refs"] == [3]
+
+
+def test_review_rereview_message_lists_previous_blockers_and_scope_rule():
+    prev = [{"severity": "blocker", "area": "幂等", "description": "未要求 Idempotency-Key",
+             "evidence_refs": [1], "suggestion": "补充幂等约束"}]
+    req = {"title": "退款校验", "raw_text": "退款不能超额"}
+    outputs = {"analyze": ANALYZE, "design": DESIGN}
+    ev = [{"ref": 1, "title": "退款业务规则", "heading_path": "规则", "content": "x", "version": "1",
+           "line_start": 1, "line_end": 2}]
+    first = build_messages("review", req, outputs, ev, None)[1]["content"]
+    assert "上一轮阻断问题" not in first
+    again = build_messages("review", req, outputs, ev, None, previous_blockers=prev)[1]["content"]
+    assert "## 上一轮阻断问题" in again and "幂等：未要求 Idempotency-Key" in again
+    assert "只有本轮设计修改新引入" in again
+    design_msg = build_messages("design", req, outputs, ev, "fb", previous_blockers=prev)[1]["content"]
+    assert "上一轮阻断问题" not in design_msg

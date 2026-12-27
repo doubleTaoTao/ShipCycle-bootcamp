@@ -84,6 +84,7 @@ def execute_workflow(s: Session, run: Run, provider, settings: Settings) -> None
     attempts_used = {k: 0 for k in STEP_ORDER}
     design_rounds = 0
     feedback: str | None = None
+    previous_blockers: list[dict] | None = None
 
     while True:
         key = next((k for k in STEP_ORDER if steps[k].status != "passed"), None)
@@ -111,7 +112,7 @@ def execute_workflow(s: Session, run: Run, provider, settings: Settings) -> None
             set_state(s, run, S.HANDED_OFF, f"知识缺口：步骤 {key} 未找到足够相关的资料（{gap_reason}）")
             return
 
-        messages = build_messages(key, req_ctx, passed_outputs, evidence, feedback)
+        messages = build_messages(key, req_ctx, passed_outputs, evidence, feedback, previous_blockers)
         resp = provider.complete(messages, json_mode=True)
         DbRecorder(s, run, provider.name, provider.model, STEP_SEQ[key]).model_call(attempt_no, resp)
         _add_tokens(run, resp.prompt_tokens, resp.completion_tokens)
@@ -141,6 +142,7 @@ def execute_workflow(s: Session, run: Run, provider, settings: Settings) -> None
             if design_rounds < settings.workflow_max_design_rounds:
                 design_rounds += 1
                 feedback = review_feedback(gate.output or {})
+                previous_blockers = blockers
                 _emit_step(s, run, "workflow.revision_requested",
                            {"step": "design", "round": design_rounds, "blockers": len(blockers)})
                 set_state(s, run, S.FEEDBACK, f"评审提出阻断问题，退回设计修订（第 {design_rounds} 轮）")
