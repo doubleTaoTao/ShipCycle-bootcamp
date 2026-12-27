@@ -16,7 +16,7 @@ def dispatch_run(run_id: str) -> str:
         return "inline"
     from redis import Redis
     from rq import Queue
-    job_timeout = st.harness_timeout_s * (st.max_repairs + 1) + 120
+    job_timeout = max(st.harness_timeout_s, st.cli_timeout_s) * (st.max_repairs + 1) + 120
     Queue(QUEUE_NAME, connection=Redis.from_url(st.redis_url)).enqueue(
         "shipcycle.engine.executor.execute_run", run_id, job_timeout=job_timeout)
     return "queue"

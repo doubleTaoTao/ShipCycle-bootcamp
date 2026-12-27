@@ -49,7 +49,9 @@ def board_item(s: Session, req: Requirement, role: str | None, runs: list[Run] |
                     if r.kind == "workflow" and r.state in LIVE_STATES), None)
     step = progress.get(running.id) if running is not None else None
     out = derive(req, runs, specs, role, step_progress=step)
-    latest_code = next((r for r in sorted(runs, key=lambda x: x.created_at, reverse=True) if r.kind == "code"), None)
+    _ACTIVE_STATES = {"ready", "executing", "verifying", "feedback", "repairing", "awaiting_review", "handed_off"}
+    latest_code = next((r for r in sorted(runs, key=lambda x: x.created_at, reverse=True)
+                        if r.kind == "code" and r.state in _ACTIVE_STATES), None)
     out["ci_status"] = ci_status(latest_code) if latest_code is not None else None
     out["requirement"] = {"id": req.id, "number": req.number, "title": req.title, "status": req.status,
                           "assignee": user_brief(s, req.assignee_id)}

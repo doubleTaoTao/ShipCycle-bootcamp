@@ -159,6 +159,7 @@ def _code(s, run: Run, provider, settings) -> None:
                 set_state(s, run, S.AWAITING_REVIEW, d.reason)
                 return
             emit(s, "ci.waiting", "run", run.id, actor_id=run.initiator_id, data={})
+            s.commit()
             # run stays in VERIFYING — do NOT call set_state here
             return
         if d.action == "handoff":
