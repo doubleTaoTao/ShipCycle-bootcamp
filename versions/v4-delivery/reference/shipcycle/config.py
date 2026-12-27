@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     workflow_max_attempts: int = 2
     workflow_max_design_rounds: int = 1
 
+    # git / code delivery
+    git_provider: str = "fake"              # fake | gitea
+    gitea_url: str = "http://gitea:3000"
+    gitea_public_url: str = "http://localhost:3000"
+    gitea_token: str = ""
+    gitea_owner: str = "beichen"
+    gitea_repo: str = "sample-repo"
+    gitea_base_branch: str = "main"
+    public_base_url: str = "http://localhost:5173"
+
     def sqlalchemy_url(self) -> str | URL:
         if self.database_url:
             return self.database_url

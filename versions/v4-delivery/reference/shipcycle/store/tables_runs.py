@@ -26,6 +26,9 @@ class Run(Base):
     input: Mapped[dict] = mapped_column(JSON, default=dict)
     output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     verification: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    pr_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    head_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ci_ref: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = unknown
     completion_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
