@@ -78,26 +78,35 @@ class GiteaProvider:
 
         file_entries = []
         for path, content in sorted(files.items()):
+            get_resp = self._client.get(
+                f"/api/v1/repos/{o}/{r}/contents/{path}", params={"ref": ref_for_get}
+            )
             if content is None:
-                file_entries.append({"operation": "delete", "path": path})
+                # Gitea's batch API needs the blob sha on delete entries too; a missing
+                # blob means there is nothing to delete, which contradicts the requested
+                # change set, so fail loudly rather than silently skipping the file.
+                if get_resp.status_code != 200:
+                    raise GitError(f"cannot delete {path}: HTTP {get_resp.status_code}")
+                file_entries.append({
+                    "operation": "delete",
+                    "path": path,
+                    "sha": get_resp.json()["sha"],
+                })
+                continue
+            if get_resp.status_code == 200:
+                blob_sha = get_resp.json()["sha"]
+                file_entries.append({
+                    "operation": "update",
+                    "path": path,
+                    "content": base64.b64encode(content.encode()).decode(),
+                    "sha": blob_sha,
+                })
             else:
-                get_resp = self._client.get(
-                    f"/api/v1/repos/{o}/{r}/contents/{path}", params={"ref": ref_for_get}
-                )
-                if get_resp.status_code == 200:
-                    blob_sha = get_resp.json()["sha"]
-                    file_entries.append({
-                        "operation": "update",
-                        "path": path,
-                        "content": base64.b64encode(content.encode()).decode(),
-                        "sha": blob_sha,
-                    })
-                else:
-                    file_entries.append({
-                        "operation": "create",
-                        "path": path,
-                        "content": base64.b64encode(content.encode()).decode(),
-                    })
+                file_entries.append({
+                    "operation": "create",
+                    "path": path,
+                    "content": base64.b64encode(content.encode()).decode(),
+                })
 
         body: dict = {"message": message, "files": file_entries}
         if branch_exists:
