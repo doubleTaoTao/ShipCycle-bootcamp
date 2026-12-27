@@ -22,7 +22,7 @@
 
 查看某个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 
-## 截图
+## 界面预览
 
 ![首页](docs/screenshots/home.png)
 
