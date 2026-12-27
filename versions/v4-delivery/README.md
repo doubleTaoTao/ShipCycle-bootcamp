@@ -96,56 +96,36 @@ PROVIDER=fake RUN_MODE=inline EMBEDDING_PROVIDER=fake GIT_PROVIDER=fake \
 
 在离线验收全部通过后，可进行真实 Gitea 联调。
 
-**1. 启动 Gitea + act_runner**
+**1. 启动 Gitea + act_runner + CI 镜像**
 
 ```bash
-cp .env.example .env   # 编辑：填 POSTGRES_PASSWORD、切换 GIT/CI provider
+cp .env.example .env   # 编辑：填 POSTGRES_PASSWORD、DEEPSEEK_API_KEY、CI_HOOK_TOKEN
 docker compose --profile gitea up -d --build
 ```
 
-**2. 初始化 Gitea**
-
-浏览器打开 `http://localhost:3000`，完成初始化，创建管理员账号 `beichen`。生成管理员 Access Token（Settings → Applications），填入 `.env`：
-
-```
-GITEA_TOKEN=<token>
-```
-
-**3. 创建示例仓库并推入语料**
+**2. 一键初始化**
 
 ```bash
-# Gitea 上新建仓库 beichen/sample-repo（Web UI 或 API）
-cd /path/to/shared/sample-repo
-git remote add gitea http://beichen:<token>@localhost:3000/beichen/sample-repo.git
-git push gitea main
+bash deploy/gitea/bootstrap.sh
 ```
 
-**4. 推入 CI 工作流**
+脚本幂等，自动完成：管理员 `beichen`（口令写入 `.env` 的 `GITEA_ADMIN_SECRET`）、API token（`GITEA_TOKEN`）、仓库 `beichen/sample-repo`（从 `shared/sample-repo` + `.gitea/workflows/ci.yml` 播种）、Actions secret `CI_HOOK_TOKEN`、runner 注册 token（`GITEA_RUNNER_TOKEN`）。密钥只写 `.env`，不打印。
+
+**3. 切换 provider 并重启**
 
 ```bash
-mkdir -p .gitea/workflows
-cp versions/v4-delivery/reference/deploy/gitea/ci.yml .gitea/workflows/ci.yml
-git add .gitea && git commit -m "ci: add ShipCycle CI workflow"
-git push gitea main
-```
-
-**5. 配置 Actions secret**
-
-Gitea 仓库 → Settings → Actions → Secrets，新增 `CI_HOOK_TOKEN`，值与 `.env` 中的 `CI_HOOK_TOKEN` 一致。
-
-**6. 切换 provider 并重启**
-
-```bash
-# .env 中修改：
+# .env 中确认：
 GIT_PROVIDER=gitea
 CI_PROVIDER=gitea
-GITEA_URL=http://gitea:3000
-GITEA_PUBLIC_URL=http://localhost:3000
 ```
 
 ```bash
 docker compose --profile gitea up -d
 ```
+
+创建代码任务 → 确认规格包后在工作台发起代码运行 → 运行结束后 Gitea 出现分支与 PR → Actions 触发 → 回调平台 → 运行进 `awaiting_review` → 批准后需求进入「已交付」。
+
+真实联调（2026-12-27）已全链路验证：`HARNESS_MAX_ROUNDS/TOKENS/TIMEOUT` 需要按 `.env.example` 的默认值（16 / 120000 / 600）配置，低预算下 harness 会在完成前耗尽轮次或 token 并转人工。
 
 创建代码任务 → 确认规格包后在工作台发起代码运行 → 运行结束后 Gitea 出现分支与 PR → Actions 触发 → 回调平台 → 运行进 `awaiting_review` → 批准后需求进入「已交付」。
 

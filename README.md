@@ -22,6 +22,12 @@
 
 查看某个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 
+## 截图
+
+![首页](docs/screenshots/home.png)
+
+![代码运行 · CI 通过](docs/screenshots/run-ci-pass.png)
+
 ## 架构
 
 ```mermaid
@@ -30,8 +36,8 @@ flowchart LR
     web["工作台<br/>React + TS"]
     api["API 控制面<br/>FastAPI · 成员校验 · SSE"]
     rq[["Redis + RQ"]]
-    worker["执行层 Worker<br/>交付循环 · 规格工作流 · Harness 工具循环"]
-    pg[("PostgreSQL 16<br/>pgvector<br/>知识库 · 规格包 · 评估")]
+    worker["执行层 Worker<br/>交付循环 · 规格工作流"]
+    pg[("PostgreSQL 16<br/>pgvector<br/>知识库 · 规格包 · 变更记录")]
     web --> api
     api -->|投递运行| rq --> worker
     api --> pg
@@ -39,11 +45,23 @@ flowchart LR
     api -. SSE 事件 .-> web
   end
   ds["DeepSeek API"]
+  subgraph runner["执行器层"]
+    harness["HarnessRunner<br/>工具循环（read/write/run）"]
+    cli["CliExecutor<br/>dsh / codex 子进程"]
+  end
+  subgraph git["Git + CI"]
+    gitea["Gitea<br/>分支 · PR · Actions"]
+    act["act_runner<br/>compile · ruff · pytest"]
+    gitea --> act
+    act -->|POST /hooks/ci| api
+  end
   subgraph sandbox["隔离工作区 · 不可信"]
     ws["示例仓库副本<br/>命令白名单 + 超时<br/>无 DB 凭据 / 无模型 Key"]
   end
   worker -->|模型调用| ds
-  worker -->|write_file · ruff · pytest| ws
+  worker --> harness & cli
+  harness & cli -->|write_file · run_command| ws
+  worker -->|publish_changes| gitea
 ```
 
 运行状态：
@@ -52,7 +70,7 @@ flowchart LR
 stateDiagram-v2
   [*] --> ready
   ready --> executing
-  executing --> verifying: Harness 工具循环停止
+  executing --> verifying: Harness / CLI 停止
   verifying --> awaiting_review: 澄清 / 规格 / 代码机器通过，等待人工
   verifying --> succeeded: 对话完成
   verifying --> feedback: 有关卡失败
@@ -70,6 +88,7 @@ stateDiagram-v2
   handed_off --> cancelled: 终止
   ready --> cancelled: 取消
   executing --> cancelled: 取消
+  verifying --> cancelled: 取消
   succeeded --> [*]
   failed --> [*]
   cancelled --> [*]
