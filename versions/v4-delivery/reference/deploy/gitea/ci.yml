@@ -1,0 +1,41 @@
+name: ShipCycle CI
+on: pull_request
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: compile
+        id: compile
+        run: python -m compileall -q .
+        continue-on-error: true
+      - name: lint
+        id: lint
+        run: ruff check .
+        continue-on-error: true
+      - name: test
+        id: test
+        run: python -m pytest -q
+        continue-on-error: true
+      - name: notify shipcycle
+        env:
+          CI_HOOK_TOKEN: ${{ secrets.CI_HOOK_TOKEN }}
+        run: |
+          RUN_ID=$(git log -1 --format=%B | grep "^ShipCycle-Run:" | cut -d' ' -f2)
+          if [ -z "$RUN_ID" ]; then exit 0; fi
+          FAILED=""
+          [ "${{ steps.compile.outcome }}" = "failure" ] && FAILED="${FAILED}compile,"
+          [ "${{ steps.lint.outcome }}" = "failure" ] && FAILED="${FAILED}ruff,"
+          [ "${{ steps.test.outcome }}" = "failure" ] && FAILED="${FAILED}pytest,"
+          FAILED="${FAILED%,}"
+          if [ -z "$FAILED" ]; then
+            CONCLUSION="pass"
+            STEPS="[]"
+          else
+            CONCLUSION="fail"
+            STEPS=$(echo $FAILED | python3 -c "import sys,json; print(json.dumps(sys.stdin.read().split(',')))")
+          fi
+          curl -sf -X POST http://api:8000/api/v1/hooks/ci \
+            -H "X-Hook-Token: $CI_HOOK_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"run_id\":\"$RUN_ID\",\"head_sha\":\"${{ github.event.pull_request.head.sha }}\",\"conclusion\":\"$CONCLUSION\",\"failed_steps\":$STEPS}"

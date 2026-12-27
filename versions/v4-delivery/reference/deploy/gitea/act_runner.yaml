@@ -1,0 +1,2 @@
+container:
+  network: shipcycle-v4_default

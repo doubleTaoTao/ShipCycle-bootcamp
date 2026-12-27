@@ -38,6 +38,13 @@
   const SPEC_LABEL = { draft: '草稿', confirmed: '已确认', superseded: '已作废' };
   const RUN_LABEL = { executing: '执行中', awaiting_review: '待评审', failed: '失败', handed_off: '已转人工', succeeded: '已完成', cancelled: '已取消' };
   const RUN_TONE = { executing: 'info', awaiting_review: 'accent', failed: 'error', handed_off: 'warn', succeeded: 'success', cancelled: 'neutral' };
+  const CI_LABEL = { pending: 'CI 检查中', pass: 'CI 通过', fail: 'CI 失败' };
+  const CI_TONE = { pending: 'info', pass: 'success', fail: 'error' };
+  const RUNNER_OPTIONS = [
+    { value: 'harness', label: 'HarnessRunner（DeepSeek · 默认）', desc: '通过工具循环生成代码，支持 ruff / pytest / 契约关卡' },
+    { value: 'cli-dsh', label: 'CliExecutor · dsh', desc: 'DeepSeek Harness CLI，子进程驱动，读 JSONL 事件流' },
+    { value: 'cli-codex', label: 'CliExecutor · codex', desc: 'OpenAI Codex CLI，子进程驱动，读 JSONL 事件流' },
+  ];
 
   const N = code => ({ code, ...({
     clarify: { label: '待澄清', tone: 'warn', hint: '先整理问题与目标，再发起 AI 澄清', minRole: 'developer' },
@@ -60,10 +67,10 @@
     { num: 'PAY-19', project: 'PAY', title: '对账单导出缺少退款流水', raw: '商户导出的日对账单里没有退款流水，财务对账时差额对不上。', status: 'pending', owner: 'oliver', createdBy: 'oliver', createdMin: 1500, updatedMin: 1010, stage: 'review', phase: 2, next: N('accept_clarification'), run: { number: 'PAY-R-30', kind: 'clarify', state: 'awaiting_review', text: '澄清' }, notes: { 0: 'Oliver · 昨天 16:20', 1: 'PAY-R-30 · 昨天 16:40' }, acceptance: ['对账单导出的流水包含退款类型记录', '退款流水金额记为负数并带原订单号', '导出字段顺序与现有对账单保持一致'], tasks: ['T1 导出查询补上退款流水类型', 'T2 补充退款流水导出测试'] },
     { num: 'PAY-17', project: 'PAY', title: '订单取消后释放预占', raw: '订单取消后应释放关联的库存与额度预占，目前预占要等超时才释放。', status: 'clarified', owner: 'daniel', createdBy: 'daniel', createdMin: 2900, updatedMin: 185, stage: 'review', phase: 4, next: N('confirm_spec'), spec: { version: 2, status: 'draft', createdBy: 'Daniel' }, run: { number: 'PAY-R-31', kind: 'workflow', state: 'awaiting_review', text: '规格工作流' }, notes: { 0: 'Daniel · 2 天前', 1: 'PAY-R-18 · 2 天前', 2: 'Daniel · 2 天前', 3: 'PAY-R-31 · 昨天 18:02' }, acceptance: ['订单取消成功后 1 秒内释放全部预占', '重复取消不重复释放，也不报错', '预占已核销时释放接口返回 409 并说明原因'], tasks: ['T1 取消流程末尾调用预占释放服务', 'T2 释放接口增加幂等键校验', 'T3 补充并发取消的集成测试'] },
     { num: 'PAY-15', project: 'PAY', title: '优惠券叠加规则变更', raw: '满减券和折扣券需要支持叠加，但总优惠不能超过订单金额的 80%。', status: 'clarified', owner: 'oliver', createdBy: 'daniel', createdMin: 1600, updatedMin: 1450, stage: 'decision', phase: 3, next: N('start_workflow'), notes: { 0: 'Daniel · 昨天 10:05', 1: 'PAY-R-26 · 昨天 10:20', 2: 'Daniel · 昨天 10:31' }, acceptance: ['满减券与折扣券可同时使用', '总优惠金额封顶为订单金额的 80%'], tasks: ['T1 调整优惠计算顺序', 'T2 增加封顶校验'] },
-    { num: 'PAY-12', project: 'PAY', title: '商户结算周期配置', raw: '不同商户需要配置 T+1 / T+7 的结算周期，到期自动发起结算。', status: 'active', owner: 'daniel', createdBy: 'henry', createdMin: 4300, updatedMin: 1, stage: 'working', phase: 5, next: { code: 'watch_run', label: '代码运行 · 修复 1/3', tone: 'info', hint: '执行 → 验证 → 修复 自动循环', minRole: 'viewer' }, run: { number: 'PAY-R-35', kind: 'code', state: 'executing', cycle: 2, max: 3, text: '代码任务' }, spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Henry · 3 天前', 1: 'PAY-R-20 · 3 天前', 2: 'Henry · 3 天前', 3: 'PAY-R-22 · 2 天前', 4: 'Oliver · 2 天前' } },
+    { num: 'PAY-12', project: 'PAY', title: '商户结算周期配置', raw: '不同商户需要配置 T+1 / T+7 的结算周期，到期自动发起结算。', status: 'active', owner: 'daniel', createdBy: 'henry', createdMin: 4300, updatedMin: 1, stage: 'working', phase: 5, next: { code: 'watch_run', label: '代码运行 · 修复 1/3', tone: 'info', hint: '执行 → 验证 → 修复 自动循环', minRole: 'viewer' }, run: { number: 'PAY-R-35', kind: 'code', state: 'executing', cycle: 2, max: 3, text: '代码任务' }, ci: 'pending', spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Henry · 3 天前', 1: 'PAY-R-20 · 3 天前', 2: 'Henry · 3 天前', 3: 'PAY-R-22 · 2 天前', 4: 'Oliver · 2 天前' } },
     { num: 'PAY-11', project: 'PAY', title: '支付渠道限额配置接口', raw: '提供按渠道、按商户维度配置单笔和单日限额的接口。', status: 'clarified', owner: 'oliver', createdBy: 'oliver', createdMin: 1900, updatedMin: 2, stage: 'working', phase: 3, next: { code: 'watch_run', label: '规格工作流 · 设计 2/3', tone: 'info', hint: '分析 → 设计 → 评审 依次通过门禁', minRole: 'viewer' }, run: { number: 'PAY-R-36', kind: 'workflow', state: 'executing', stepIndex: 2, stepTotal: 3, text: '规格工作流' }, notes: { 0: 'Oliver · 昨天 14:10', 1: 'PAY-R-25 · 昨天 14:22', 2: 'Oliver · 昨天 14:30' } },
-    { num: 'PAY-09', project: 'PAY', title: '退款接口返回错误码统一', raw: '退款接口在不同失败场景下返回的错误码不一致，需要统一到新的错误码表。', status: 'active', owner: 'daniel', createdBy: 'daniel', createdMin: 3100, updatedMin: 1000, stage: 'review', phase: 6, next: N('review_run'), run: { number: 'PAY-R-34', kind: 'code', state: 'awaiting_review', text: '代码任务' }, spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Daniel · 3 天前', 1: 'PAY-R-19 · 3 天前', 2: 'Daniel · 3 天前', 3: 'PAY-R-23 · 2 天前', 4: 'Oliver · 2 天前', 5: 'PAY-R-34 · 昨天 16:30' } },
-    { num: 'PAY-07', project: 'PAY', title: '交易流水分页查询优化', raw: '交易流水超过百万行后，分页查询在深翻页时明显变慢。', status: 'active', owner: 'oliver', createdBy: 'oliver', createdMin: 5600, updatedMin: 1480, stage: 'decision', phase: 5, next: N('retry_code'), run: { number: 'PAY-R-29', kind: 'code', state: 'failed', text: '代码任务' }, spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Oliver · 4 天前', 1: 'PAY-R-17 · 4 天前', 2: 'Oliver · 4 天前', 3: 'PAY-R-21 · 3 天前', 4: 'Oliver · 3 天前' } },
+    { num: 'PAY-09', project: 'PAY', title: '退款接口返回错误码统一', raw: '退款接口在不同失败场景下返回的错误码不一致，需要统一到新的错误码表。', status: 'active', owner: 'daniel', createdBy: 'daniel', createdMin: 3100, updatedMin: 1000, stage: 'review', phase: 6, next: N('review_run'), ci: 'pass', run: { number: 'PAY-R-34', kind: 'code', state: 'awaiting_review', text: '代码任务', runner: 'cli-dsh', changes: { branch: 'ai/run-PAY-R-34', commit: 'fake-4f8a2c91b0d7', pr_url: 'fake://pulls/27', files: ['pay/refund_error_codes.py', 'tests/test_refund_error_codes.py', 'pay/webhook_log.py'], reverted: ['pay/webhook_log.py'], patch: 'diff --git a/pay/refund_error_codes.py b/pay/refund_error_codes.py\n--- a/pay/refund_error_codes.py\n+++ b/pay/refund_error_codes.py\n@@ -12,6 +12,9 @@\n class RefundErrorCodes:\n+    INVALID_AMOUNT = "E4012"\n+    DUPLICATE_REFUND = "E4013"\n+    CHANNEL_TIMEOUT = "E4014"' } }, spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Daniel · 3 天前', 1: 'PAY-R-19 · 3 天前', 2: 'Daniel · 3 天前', 3: 'PAY-R-23 · 2 天前', 4: 'Oliver · 2 天前', 5: 'PAY-R-34 · 昨天 16:30' } },
+    { num: 'PAY-07', project: 'PAY', title: '交易流水分页查询优化', raw: '交易流水超过百万行后，分页查询在深翻页时明显变慢。', status: 'active', owner: 'oliver', createdBy: 'oliver', createdMin: 5600, updatedMin: 1480, stage: 'decision', phase: 5, next: N('retry_code'), run: { number: 'PAY-R-29', kind: 'code', state: 'failed', text: '代码任务' }, ci: 'fail', spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Oliver · 4 天前', 1: 'PAY-R-17 · 4 天前', 2: 'Oliver · 4 天前', 3: 'PAY-R-21 · 3 天前', 4: 'Oliver · 3 天前' } },
     { num: 'PAY-14', project: 'PAY', title: '账务日切任务超时', raw: '日切任务在账务高峰期经常超过 30 分钟，导致次日对账延迟。', status: 'pending', owner: 'daniel', createdBy: 'daniel', createdMin: 1700, updatedMin: 1500, stage: 'decision', phase: 1, next: N('resolve_handoff'), run: { number: 'PAY-R-27', kind: 'clarify', state: 'handed_off', text: '澄清', stop: '结构校验未通过，转人工' }, notes: { 0: 'Daniel · 昨天 08:40', 1: 'PAY-R-27 · 已转人工' } },
     { num: 'PAY-05', project: 'PAY', title: '退款成功后回写可退余额', raw: '退款成功后要把订单可退余额回写，避免重复退款。', status: 'done', owner: 'daniel', createdBy: 'daniel', createdMin: 6200, updatedMin: 800, stage: 'delivery', phase: 7, next: N('none'), run: { number: 'PAY-R-16', kind: 'code', state: 'succeeded', text: '代码任务' }, spec: { version: 1, status: 'confirmed', confirmedBy: 'Oliver' }, notes: { 0: 'Daniel · 5 天前', 1: 'PAY-R-11 · 5 天前', 2: 'Daniel · 5 天前', 3: 'PAY-R-13 · 4 天前', 4: 'Oliver · 4 天前', 5: 'PAY-R-16 · 昨天', 6: 'Daniel · 昨天' } },
 
@@ -108,6 +115,13 @@
     const glyph = st === 'executing' ? '<span class="lamp"></span>' : ph(TONE_ICON[tone] || 'clock');
     return `<span class="badge" data-tone="${tone}" data-size="sm">${glyph}${RUN_LABEL[st] || st}</span>`;
   }
+  function ciBadge(it, size = 'sm') {
+    const ci = it.ci;
+    if (!ci) return '';
+    const tone = CI_TONE[ci] || 'neutral';
+    const glyph = ci === 'pending' ? '<span class="lamp"></span>' : ph(ci === 'pass' ? 'check-circle' : 'warning-circle');
+    return `<span class="badge badge-ci" data-tone="${tone}" data-size="${size}">${glyph}${CI_LABEL[ci] || ci}</span>`;
+  }
   function badge(it, size = 'sm') {
     const t = it.next.tone;
     const glyph = t === 'info' ? '<span class="lamp"></span>' : ph(TONE_ICON[t] || 'clock');
@@ -145,8 +159,8 @@
     start_workflow: { icon: 'scroll', label: '发起规格工作流', sim: 'workflow' },
     retry_workflow: { icon: 'arrow-clockwise', label: '重新发起规格工作流', sim: 'workflow' },
     confirm_spec: { icon: 'seal-check', label: '查看并确认规格包', go: it => `#/specs/${it.num}` },
-    start_code: { icon: 'code', label: '发起代码运行', go: it => `#/runs?new=${it.num}` },
-    retry_code: { icon: 'arrow-clockwise', label: '重新发起代码运行', go: it => `#/runs?new=${it.num}` },
+    start_code: { icon: 'code', label: '发起代码运行', go: it => { openCodeTaskModal(it); return null; } },
+    retry_code: { icon: 'arrow-clockwise', label: '重新发起代码运行', go: it => { openCodeTaskModal(it); return null; } },
     resolve_handoff: { icon: 'arrow-right', label: '去处理', go: it => `#/runs/${it.run?.number || ''}` },
     watch_run: { icon: 'arrow-right', label: '查看运行', go: it => `#/runs/${it.run?.number || ''}` },
     review_run: { icon: 'arrow-right', label: '查看运行', go: it => `#/runs/${it.run?.number || ''}` },
@@ -210,13 +224,16 @@
     if (kind === 'code') {
       const runNo = nextRunNo();
       it.stage = 'working'; it.phase = 5; it.updatedMin = 0; it.status = 'active';
-      it.run = { number: runNo, kind: 'code', state: 'executing', cycle: 1, max: 3, text: '代码任务' };
-      it.next = { code: 'watch_run', label: '代码运行 · 执行中 1/3', tone: 'info', hint: '执行 → 验证 → 修复 自动循环', minRole: 'viewer' };
-      refreshAll(); toast('已发起代码运行');
+      it.run = { number: runNo, kind: 'code', state: 'executing', cycle: 1, max: 3, text: '代码任务', runner: S.pendingRunner || 'harness' };
+      it.ci = 'pending';
+      it.next = { code: 'watch_run', label: '代码运行 · 执行中 1/3', tone: 'info', hint: '执行 → 验证 → CI 门禁 → 修复 自动循环', minRole: 'viewer' };
+      refreshAll(); toast('已创建代码任务'); announce();
       setTimeout(() => {
         if (!it.run || it.run.number !== runNo) return;
         it.stage = 'review'; it.phase = 6; it.updatedMin = 0;
         it.run.state = 'awaiting_review'; delete it.run.cycle;
+        it.ci = 'pass';
+        it.run.changes = { branch: `ai/run-${runNo}`, commit: 'fake-9c2e71ab04f3', pr_url: 'fake://pulls/' + (runSeq % 97 + 2), files: ['pay/feature.py', 'tests/test_feature.py'], reverted: [], patch: 'diff --git a/pay/feature.py b/pay/feature.py\n--- a/pay/feature.py\n+++ b/pay/feature.py\n@@ -1,3 +1,5 @@\n+def new_handler():\n+    return "ok"' };
         it.next = N('review_run');
         it.notes = { ...(it.notes || {}), 5: `${runNo} · 刚刚` };
         refreshAll(); toast('代码运行待评审'); announce();
@@ -241,10 +258,15 @@
       if (location.hash === target) acceptClarification(it); else location.hash = target;
       return;
     }
-    const goto = a.go(it);
-    if (goto) {
+    if (a.go) {
+      const result = a.go(it);
+      if (result === null) {
+        /* modal opened by go() handler */
+        S.pendingCodeNum = it.num;
+        return;
+      }
       closeSheet();
-      if (location.hash === goto) render(); else location.hash = goto;
+      if (location.hash === result) render(); else location.hash = result;
     }
   }
   function acceptClarification(it) {
@@ -377,7 +399,7 @@
     }
     const aria = `${it.num} ${it.title}，${it.next.label}${locked ? `，需要 ${it.next.minRole} 及以上` : ''}，负责人 ${USERS[it.owner]?.name || it.owner}`;
     return `<button class="issue" type="button" data-open="${esc(it.num)}" aria-label="${esc(aria)}">
-      <span class="issue-top"><span class="issue-id">${esc(it.num)} · ${esc(it.project)}</span>${flag}</span>
+      <span class="issue-top"><span class="issue-id">${esc(it.num)} · ${esc(it.project)}</span><span class="issue-flags">${ciBadge(it)}${flag}</span></span>
       <strong class="issue-title">${esc(it.title)}</strong>
       ${badge(it)}
       ${locked && it.next.minRole !== 'viewer' ? `<span class="issue-req">${ph('lock-simple')}<span>需要 ${esc(it.next.minRole)} 及以上</span></span>` : ''}
@@ -667,12 +689,14 @@
             <dt>关联需求</dt><dd><a class="link-accent" href="#/requirements/${esc(it.num)}">${esc(it.num)} · ${esc(it.title)}</a></dd>
             <dt>类型</dt><dd>${esc(run.text || '—')}</dd>
             <dt>状态</dt><dd>${RUN_LABEL[run.state] || run.state}</dd>
+            ${run.runner ? `<dt>Runner</dt><dd class="mono">${esc(run.runner)}</dd>` : ''}
             ${run.stop ? `<dt>停止原因</dt><dd>${esc(run.stop)}</dd>` : ''}
             <dt>负责人</dt><dd>${ownerHTML(it.owner, false)}</dd>
           </dl>
         </div>
         ${runFootHTML(it)}
-      </div></div>`;
+      </div>
+      ${changesSectionHTML(run)}</div>`;
   }
   function applyRunAct(num, act) {
     const it = items.find(x => x.num === num);
@@ -727,7 +751,7 @@
   function stubHTML() {
     const list = projectItems(S.project);
     if (S.path === '/roadmap') {
-      const versions = [['v1.0', '框架搭建', '项目 / 需求 / 运行、最小 Harness、交付循环状态机、研发助理', 'done'], ['v2.0', '知识库与规格工作流', '知识检索与引用、规格包、顺序工作流', 'done'], ['v3.0', '需求看板', '四栏看板、交付状态机、人工接管', 'now']];
+      const versions = [['v1.0', '框架搭建', '项目 / 需求 / 运行、最小 Harness、交付循环状态机、研发助理', 'done'], ['v2.0', '知识库与规格工作流', '知识检索与引用、规格包、顺序工作流', 'done'], ['v3.0', '需求看板', '四栏看板、交付状态机、人工接管', 'done'], ['v4.0', '代码交付循环', '统一 Runner、CliExecutor（dsh/codex）、GitProvider、CI 门禁、变更记录', 'now']];
       return `<div class="page"><div class="pagehead"><div><h1>功能地图</h1><p>版本沿一条主路径演进：需求 → 规格 → 受控代码变更</p></div></div>
         <div class="weeks">${versions.map(([v, t, m, st]) => `<div class="week${st === 'now' ? ' now' : ''}"><span class="n">${v}</span><h3>${t}</h3><p>${m}</p>${st === 'now' ? '<span class="badge" data-tone="accent" data-size="sm"><span class="lamp"></span>当前版本</span>' : '<span class="badge" data-tone="success" data-size="sm">已完成</span>'}</div>`).join('')}</div></div>`;
     }
@@ -751,7 +775,48 @@
     return `<div class="page"><div class="pagehead"><div><h1>${esc(proj.name)} <span class="mono faint">${proj.key}</span></h1><p>成员与角色；项目切换在左侧导航的「项目」分组里完成</p></div></div><div class="stub"><h2>成员</h2><ul>${Object.values(USERS).filter(u => proj.roles[u.login]).map(u => `<li><span class="avatar sm">${u.initial}</span>${u.name}<span class="faint mono">${u.login}</span><span class="badge" data-tone="${proj.roles[u.login] === 'owner' ? 'accent' : 'neutral'}" data-size="sm" style="margin-left:auto">${proj.roles[u.login]}</span></li>`).join('') || '<li>你还没有加入任何项目</li>'}</ul></div></div>`;
   }
 
-  /* ───────── 快速查看（侧边抽屉） ───────── */
+  function changesSectionHTML(run) {
+    if (!run || run.kind !== 'code') return '';
+    const ci = run.ci;
+    const ciHtml = ci
+      ? `<div class="changes-ci"><span class="badge badge-ci" data-tone="${CI_TONE[ci] || 'neutral'}">${ci === 'pending' ? '<span class="lamp"></span>' : ph(ci === 'pass' ? 'check-circle' : 'warning-circle')}${CI_LABEL[ci] || ci}</span>${ci === 'pending' ? '<span class="faint" style="font-size:12.5px">Gitea Actions 正在检查，完成后自动回调</span>' : ci === 'fail' ? '<span class="faint" style="font-size:12.5px">编译、ruff 或 pytest 有步骤失败，将进入修复循环</span>' : '<span class="faint" style="font-size:12.5px">所有检查通过，可进行人工评审</span>'}</div>`
+      : '';
+    if (!run.changes) {
+      return `<div class="panel" id="changesPanel">
+        <div class="panel-head"><h2>变更</h2>${run.state !== 'executing' && ci ? ciHtml.replace('<div class="changes-ci">', '').replace('</div>', '') : ''}</div>
+        <div class="panel-body">${ciHtml}<p class="faint" style="margin:0;font-size:13px">本次运行还没有提交。Runner 完成并通过关卡后，分支、commit hash 和影响文件将在这里展示。</p></div>
+      </div>`;
+    }
+    const ch = run.changes;
+    const files = ch.files || [];
+    const reverted = ch.reverted || [];
+    const fileItems = files.map(f => {
+      const isReverted = reverted.includes(f);
+      return `<div class="change-file${isReverted ? ' reverted' : ''}">
+        <span class="change-file-name">${esc(f)}${isReverted ? `<span class="badge" data-tone="warn" data-size="sm" style="margin-left:6px">${ph('arrow-counter-clockwise')}已回滚</span>` : ''}</span>
+        ${!isReverted && ch.patch ? `<details class="diff-block"><summary>查看 diff</summary><pre class="code diff-code">${esc(ch.patch)}</pre></details>` : ''}
+      </div>`;
+    }).join('');
+    const rollbackCmd = `git revert ${ch.commit || 'fake-abc123def456'}`;
+    return `<div class="panel" id="changesPanel">
+      <div class="panel-head"><h2>变更</h2></div>
+      <div class="panel-body">
+        ${ciHtml}
+        <dl class="kv" style="margin-bottom:12px">
+          <dt>分支</dt><dd class="mono">${esc(ch.branch || 'ai/run-' + (run.number || ''))}</dd>
+          <dt>Commit</dt><dd class="mono">${esc(ch.commit || 'fake-abc123def456')}</dd>
+          ${ch.pr_url ? `<dt>PR</dt><dd><a class="link-accent" href="${esc(ch.pr_url)}" target="_blank">${esc(ch.pr_url)}</a></dd>` : ''}
+        </dl>
+        <p class="sec-title">影响文件（${files.length} 个）</p>
+        <div class="change-files">${fileItems || '<p class="faint" style="margin:0;font-size:13px">没有检测到改动</p>'}</div>
+        <div class="rollback-card">
+          <span>${ph('arrow-counter-clockwise')}<b>回滚点</b><small>平台不执行 revert，只展示命令</small></span>
+          <code class="mono" style="font-size:12px;color:var(--warn)">${esc(rollbackCmd)}</code>
+          <button class="btn" type="button" onclick="navigator.clipboard.writeText('${esc(rollbackCmd)}').then(()=>{})">${ph('copy')}复制命令</button>
+        </div>
+      </div>
+    </div>`;
+  }
   function sheetHTML(it) {
     const a = actionFor(it);
     const locked = !actionable(it);
@@ -797,6 +862,33 @@
     const dlg = $('#sheet');
     if (dlg.open) dlg.close();
     S.openNum = null;
+  }
+
+  /* ───────── 创建代码任务弹窗（v4） ───────── */
+  function openCodeTaskModal(it) {
+    const mayStart = rank(roleOf(it.project)) >= rank('developer');
+    const specReady = it.spec && it.spec.status === 'confirmed';
+    const dlg = $('#modal');
+    dlg.innerHTML = `<form id="codeTaskForm" novalidate>
+      <div class="modal-head"><div class="grow"><h2 id="modal-title">创建代码任务</h2><p>${esc(it.num)} · ${esc(it.title)}</p></div><button class="icon-btn" type="button" data-close-modal aria-label="关闭">${ph('x')}</button></div>
+      <div class="modal-body">
+        <p class="sec-title">选择 Runner</p>
+        <p class="faint" style="margin:0 0 12px;font-size:12.5px">GitProvider 跟随配置（fake / gitea），此处只选执行器。</p>
+        <div class="runner-list">${RUNNER_OPTIONS.map((r, i) => `<label class="runner-opt"><input type="radio" name="runner" value="${r.value}"${i === 0 ? ' checked' : ''}><div><b>${r.label}</b><small>${r.desc}</small></div></label>`).join('')}</div>
+        ${specReady ? `<p class="faint" style="margin:12px 0 0;font-size:12.5px">${ph('seal-check')} 基于已确认规格包 v${it.spec.version}，影响面分析将在创建时执行，越界改动自动回滚。</p>` : `<p class="form-error" role="alert">需要已确认的规格包才能创建代码任务</p>`}
+      </div>
+      <div class="modal-foot"><span class="note">${specReady ? '创建后自动进入执行 → 验证 → CI 门禁循环' : '先确认规格包'}</span><button class="btn" type="button" data-close-modal>取消</button><button class="btn btn-primary" type="submit"${mayStart && specReady ? '' : ' disabled'}>${ph('code')}创建并运行</button></div>
+    </form>`;
+    if (!dlg.open) dlg.showModal();
+  }
+  function submitCodeTask() {
+    const it = items.find(x => x.num === (S.pendingCodeNum || ''));
+    closeModal();
+    if (!it) return;
+    const sel = document.querySelector('input[name=runner]:checked');
+    S.pendingRunner = sel ? sel.value : 'harness';
+    simulate(it, 'code');
+    S.pendingCodeNum = '';
   }
 
   /* ───────── 新建需求弹窗 ───────── */
@@ -984,6 +1076,7 @@
   });
   document.addEventListener('submit', e => {
     if (e.target.id === 'newForm') { e.preventDefault(); createItem(); }
+    if (e.target.id === 'codeTaskForm') { e.preventDefault(); submitCodeTask(); }
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;

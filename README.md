@@ -18,7 +18,7 @@
 | `v1.0` | [versions/v1-framework](versions/v1-framework/README.md) | 框架搭建 | 项目/需求/运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理 |
 | `v2.0` | [versions/v2-knowledge](versions/v2-knowledge/README.md) | 知识库与规格工作流 | 知识库与检索评估、顺序规格工作流、规格包版本与确认、`rag_query` |
 | `v3.0` | [versions/v3-board](versions/v3-board/README.md) | 需求看板 | 需求看板、工作台外壳、交付生命周期状态机、人工接管 |
-| `v4.0` | versions/v4-delivery（进行中） | 代码交付循环 | 统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）、CI 质量门禁与 webhook、变更记录与回滚点 |
+| `v4.0` | [versions/v4-delivery](versions/v4-delivery/README.md) | 代码交付循环 | 统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）、CI 质量门禁与 webhook、变更记录与回滚点 |
 
 查看某个版本：`git checkout v1.0`，或直接进入对应 `versions/` 目录。每个版本目录的 README 写有运行方式、测试、目录导览与相对上一版的改动。
 

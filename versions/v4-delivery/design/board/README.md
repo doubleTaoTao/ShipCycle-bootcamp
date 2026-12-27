@@ -1,12 +1,12 @@
-# ShipCycle 需求看板改版原型
+# ShipCycle 需求看板原型（v4 · 代码交付循环）
 
-可点击的 HTML 原型，对应当前 `versions/v3-board/reference` 的看板与状态机口径。
+可点击的 HTML 原型，对应当前 `versions/v4-delivery/reference` 的看板、状态机与代码交付口径。
 纯前端、无依赖构建，数据在内存里，刷新即还原。
 
 ## 打开
 
 ```bash
-cd versions/v3-board/design/board
+cd versions/v4-delivery/design/board
 python -m http.server 8795 --bind 127.0.0.1
 # 浏览器打开 http://127.0.0.1:8795/
 ```
@@ -19,6 +19,10 @@ python -m http.server 8795 --bind 127.0.0.1
 |---|---|
 | 点任意卡片 | 右侧滑出快速查看：原始需求、下一步、交付路径 8 节点 |
 | PAY-24 快速查看里点「AI 澄清」 | 卡片进「处理中」，约 2.4 秒后进入「待评审 · 待采纳澄清」，运行状态为 `awaiting_review` |
+| 卡片上的 CI 胶囊 | PAY-12 显示「CI 检查中」、PAY-09 显示「CI 通过」、PAY-07 显示「CI 失败」，文字加图标不只靠颜色 |
+| PAY-17 详情或快速查看点「发起代码运行」 | 弹出「创建代码任务」弹窗：Runner 单选（HarnessRunner / cli-dsh / cli-codex），说明 GitProvider 跟随配置 |
+| 弹窗「创建并运行」 | 卡片进「处理中」并显示「CI 检查中」；约 3.2 秒后进入「待评审 · CI 通过」 |
+| PAY-09 运行详情 | 「变更」区：CI 状态胶囊、分支 / commit / PR、影响文件清单（`pay/webhook_log.py` 标「已回滚」警示色）、按文件折叠 diff、回滚点卡片（复制 `git revert` 命令） |
 | 打开 PAY-19 / PAY-17 | 分别在待评审栏，下一步是待采纳澄清 / 待确认规格包 |
 | 右上角切到 Oliver 再打开 PAY-17 | 锁标消失，确认按钮可用（Daniel 是 developer，只能看到锁标与「需要 maintainer 及以上」） |
 | PAY-14 快速查看点「去处理澄清」 | 进入运行详情，页脚是「重新澄清 / 终止」，没有通用接管弹窗 |

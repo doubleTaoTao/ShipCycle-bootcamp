@@ -56,6 +56,28 @@ services:
     depends_on:
       - api
 
+  # v4: local Git + CI pair; profile keeps them out of the default `docker compose up`
+  gitea:
+    image: gitea/gitea:1.21
+    profiles: ["gitea"]
+    ports:
+      - "3000:3000"
+    volumes:
+      - gitea_data:/data
+    networks:
+      - default
+
+  act_runner:
+    image: gitea/act_runner
+    profiles: ["gitea"]
+    volumes:
+      - ./deploy/gitea/act_runner.yaml:/config.yaml:ro
+    environment:
+      CONFIG_FILE: /config.yaml
+    networks:
+      - default
+
 volumes:
   pgdata:
   workspaces:
+  gitea_data:

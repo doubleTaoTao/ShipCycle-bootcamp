@@ -171,7 +171,7 @@ pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4
 <rect class="box-new" x="40" y="274" width="660" height="106" rx="2"/>
 <text class="t-b" x="370" y="302" text-anchor="middle">PostgreSQL 16 · pgvector</text>
 <text class="t-s" x="370" y="326" text-anchor="middle">v1–v3 表不变 · 记录挂 run_id + trace_id</text>
-<text class="t-s on-new" x="370" y="350" text-anchor="middle">v4：code_changes · runs.pr_url · runs.head_sha · runs.ci_ref · runs.runner</text>
+<text class="t-s on-new" x="370" y="350" text-anchor="middle">v4：code_changes · runs.pr_url · runs.head_sha · runs.ci_ref（runs.runner 为既有列，改存执行器名）</text>
 <path class="ln" d="M185 98 V126" marker-end="url(#ah1)"/>
 <path class="ln" d="M330 185 H346" marker-end="url(#ah1)"/>
 <path class="ln" d="M450 185 H466" marker-end="url(#ah1)"/>
@@ -234,7 +234,7 @@ pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4
 <tr><td>fake Git：分支 / 提交 / PR 字段落库</td><td><code>test_git.py</code></td><td>code_changes 完整；pr_url / head_sha 写回 runs</td></tr>
 <tr><td>CI fail → feedback；pass → awaiting_review；批准 → succeeded、需求 done</td><td><code>test_ci.py</code></td><td>完整交付链路；修复预算用尽转 handed_off；幂等（同一 SHA 二次回调不重复转移）</td></tr>
 <tr><td>diff 与变更记录接口</td><td><code>test_changes.py</code></td><td>GET /diff 与 /changes 响应结构；fake 与 gitea 两种 provider</td></tr>
-<tr><td>v1–v3 回归</td><td>既有 test_w1~w3_*.py</td><td>65 项（W1 15 + W2 21 + W3 29）原样通过</td></tr>
+<tr><td>v1–v3 回归</td><td>既有 test_w1~w3_*.py</td><td>65 项（W1 15 + W2 21 + W3 29）原样通过；加上 v4 新增 111 项，共 176 项</td></tr>
 </table></div>
 <p>离线命令：<code>GIT_PROVIDER=fake CI_PROVIDER=fake PROVIDER=fake RUN_MODE=inline EMBEDDING_PROVIDER=fake DATABASE_URL=sqlite:///./.test.db python -m pytest -q tests/acceptance tests/unit</code>，不依赖任何 Key 与 Docker 服务。</p>
 <h3>4.2 交付物</h3>

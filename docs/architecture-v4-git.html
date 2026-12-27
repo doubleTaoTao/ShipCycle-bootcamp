@@ -180,7 +180,7 @@ pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4
 <tr><td>分支名</td><td><code>ai/run-{run.number}</code></td></tr>
 <tr><td>提交信息</td><td>首行 <code>{run.number}: {run.title}</code>，空行后逐行尾注 <code>ShipCycle-Run: {run.id}</code>、<code>ShipCycle-Cycle: {cycle_seq}</code>，存在时加 <code>ShipCycle-Spec: {spec_id} v{spec_version}</code>、<code>ShipCycle-Requirement: {req.number}</code>（Gitea Actions 回调靠这些尾注取 <code>run_id</code>）</td></tr>
 <tr><td>PR</td><td>标题 <code>[{run.number}] {run.title}</code>；正文含需求 / 规格包 / 运行三个 <code>public_base_url</code> 链接；<code>run.pr_url</code> 为空时才开 PR</td></tr>
-<tr><td>写回运行</td><td><code>runs.head_sha</code>、<code>runs.pr_url</code>；<code>runs.runner</code> 存执行器名（<code>harness</code> / <code>cli-dsh</code> / <code>cli-codex</code>）</td></tr>
+<tr><td>写回运行</td><td><code>runs.head_sha</code>、<code>runs.pr_url</code>、<code>runs.ci_ref</code>；<code>runs.runner</code> 为既有列，改存执行器名（<code>harness</code> / <code>cli-dsh</code> / <code>cli-codex</code>）</td></tr>
 <tr><td>发布失败 / 无可提交改动</td><td><code>GitError</code> → <code>VERIFYING → HANDED_OFF</code>，原因「提交失败：{e}」；没有改动且 <code>CI_PROVIDER != local</code> → <code>HANDED_OFF</code>，原因「没有可提交的改动」</td></tr>
 </table></div>
 </div>
@@ -216,7 +216,7 @@ pre.code{background:var(--zone-mid);border:1px solid var(--line);border-radius:4
 <tr><td>GET</td><td><code>/api/v1/runs/{id}/diff</code></td><td>run_id 存在，调用者是项目成员</td><td>最新一条变更：<code>commit_hash</code> / <code>branch</code> / <code>files</code> / <code>patch</code> / <code>diff_url</code> / <code>pr_url</code>；无记录 404 <code>CHANGES_NOT_FOUND</code></td></tr>
 <tr><td>GET</td><td><code>/api/v1/runs/{id}/changes</code></td><td>同上</td><td>全部变更记录（倒序），每行含 <code>rollback_command</code></td></tr>
 </table></div>
-<p>v3.0 既有路由路径与响应字段不删减。<code>POST /runs</code> 新增可选 <code>runner</code> 字段（非法值 422）；<code>GET /runs/{id}</code> 响应新增 <code>pr_url</code>、<code>head_sha</code>、<code>ci_status</code> 字段，<code>runner</code> 字段改存执行器名。</p>
+<p>v3.0 既有路由路径与响应字段不删减。<code>POST /runs</code> 新增可选 <code>runner</code> 字段（非法值 422）；<code>GET /runs/{id}</code> 响应新增 <code>pr_url</code>、<code>head_sha</code>、<code>ci_status</code> 字段，<code>runner</code> 字段改存执行器名（<code>runs.runner</code> 是既有列，v4 只改语义，不加列）。</p>
 </div>
 </section>
 

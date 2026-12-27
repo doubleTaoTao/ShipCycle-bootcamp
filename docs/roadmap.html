@@ -111,7 +111,7 @@ figcaption{font-size:13px;color:var(--muted)}
 <tr><td>v1.0</td><td>框架搭建</td><td>项目 / 需求 / 运行领域模型、成员校验、最小 Harness、交付循环状态机、研发助理、DeepSeek API 路线</td><td>全部四层的最小版本</td><td>已完成</td></tr>
 <tr><td>v2.0</td><td>知识库与规格工作流</td><td>知识切分与向量检索、引用与知识缺口、检索评估、规格包版本与确认、分析 → 设计 → 评审顺序工作流、<code>rag_query</code></td><td>API + Worker + PostgreSQL（启用 pgvector）</td><td>已完成</td></tr>
 <tr><td>v3.0</td><td>需求看板</td><td>需求看板与栏位推导、工作台外壳、交付生命周期状态机（等待人工不再是终态）、代码评审批准 / 打回、人工接管</td><td>API + 前端 + 状态机</td><td>已完成</td></tr>
-<tr><td>v4.0</td><td>代码交付循环</td><td>统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）分支提交 PR、CI 质量门禁与 webhook 回传、变更记录与回滚点</td><td>Worker + Git + CI</td><td>进行中</td></tr>
+<tr><td>v4.0</td><td>代码交付循环</td><td>统一 Runner 接口、CliExecutor（dsh / codex）、GitProvider（fake / gitea）分支提交 PR、CI 质量门禁与 webhook 回传、变更记录与回滚点</td><td>Worker + Git + CI</td><td>已完成</td></tr>
 <tr><td>后续版本</td><td>规划中</td><td>—</td><td>—</td><td>规划中</td></tr>
 </table></div>
 </section>
@@ -123,19 +123,19 @@ figcaption{font-size:13px;color:var(--muted)}
 <div class="card"><span class="wk" style="background:var(--brand-soft);color:var(--brand-ink)">v1.0 · 框架搭建</span>
 <h3>Agent Harness 与领域骨架</h3>
 <ul><li>项目、需求、运行、会话与成员校验</li><li>最小 Harness：4 个工具与停止条件</li><li>交付循环：执行 → 验证 → 反馈 → 限次修复</li><li>研发助理与 DeepSeek API 路线</li></ul>
-<p class="ly">落点：全部四层的最小版本</p></div>
+<p class="card-layer">落点：全部四层的最小版本</p></div>
 <div class="card"><span class="wk" style="background:var(--v2-soft);color:var(--v2)">v2.0 · 知识库与规格工作流</span>
 <h3>规范驱动与检索增强</h3>
 <ul><li>知识切分、向量化、权限过滤检索、引用与缺口</li><li>固定问题集评估与基线</li><li>分析 → 设计 → 评审顺序工作流与门禁</li><li>规格包版本、确认锁定与 <code>rag_query</code></li></ul>
-<p class="ly">落点：API + Worker + PostgreSQL</p></div>
+<p class="card-layer">落点：API + Worker + PostgreSQL</p></div>
 <div class="card"><span class="wk" style="background:var(--v3-soft);color:var(--v3)">v3.0 · 需求看板</span>
 <h3>交付可视化与人工出口</h3>
 <ul><li>需求看板：四栏、信号条、下一步提示</li><li>工作台外壳与页内二级列表</li><li>等待人工不再当作终态，澄清 / 规格 / 代码评审各有出口</li><li>人工接管：resume / retry / terminate</li></ul>
-<p class="ly">落点：API + 前端 + 状态机</p></div>
+<p class="card-layer">落点：API + 前端 + 状态机</p></div>
 <div class="card"><span class="wk" style="background:var(--v4-soft);color:var(--v4)">v4.0 · 代码交付循环</span>
 <h3>受控代码变更全链路</h3>
-<ul><li>统一 Runner 接口：HarnessRunner 与 CliExecutor 共用同一签名</li><li>CliExecutor：dsh / codex 两条路线，子进程管理、超时、私有 HOME</li><li>从已确认规格包创建代码任务，分析影响面，越界改动自动回滚</li><li>GitProvider（fake / gitea）：分支、原子提交、PR</li><li>CI 质量门禁：本地关卡 / Gitea Actions webhook / FakeCI 注入；失败走限次修复</li><li>变更记录表 <code>code_changes</code>：commit hash、影响文件、patch、回滚点</li></ul>
-<p class="ly">落点：Worker + Git + CI</p></div>
+<ul><li>统一 Runner 接口：HarnessRunner 与 CliExecutor 共用同一签名</li><li>CliExecutor：dsh / codex 两条路线，子进程管理、超时、私有 HOME</li><li>从已确认规格包创建代码任务，分析影响面，越界改动自动回滚</li><li>GitProvider（fake / gitea）：分支、原子提交、PR</li><li>CI 质量门禁：本地关卡 / Gitea Actions webhook / FakeCI；失败走限次修复</li><li>变更记录表 <code>code_changes</code>：commit hash、影响文件、patch、回滚点</li></ul>
+<p class="card-layer">落点：Worker + Git + CI</p></div>
 </div>
 </section>
 
