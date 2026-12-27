@@ -74,6 +74,14 @@ def test_code_run_hands_off_after_repair_limit(api, script_provider):
     assert decisions == ["repair", "repair", "handoff"]
 
 
+def test_code_run_records_runner(api, script_provider):
+    zhou = api("daniel")
+    script_provider(*code_cycle(GOOD_REFUND))
+    run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "harness"}).json()["run"]
+    assert run["runner"] == "harness" and run["state"] == "awaiting_review"
+    assert zhou.post("/runs", {"project_key": "PAY", "task": "x", "runner": "shell"}).status_code == 422
+
+
 def test_state_changes_stream_with_reasons(api, script_provider):
     zhou = api("daniel")
     script_provider(*code_cycle(BAD_REFUND, 1), *code_cycle(GOOD_REFUND, 2))

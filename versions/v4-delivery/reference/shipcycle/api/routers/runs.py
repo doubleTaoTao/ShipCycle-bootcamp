@@ -1,6 +1,7 @@
 """Runs: list (members only), start a code run, detail, cycles, calls, SSE events, human controls."""
 import asyncio
 import json
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import StreamingResponse
@@ -28,6 +29,7 @@ class CodeRunCreate(BaseModel):
     project_key: str
     task: str = Field(min_length=1, max_length=4000)
     requirement: str | None = None  # id or number, e.g. PAY-12
+    runner: Literal["harness", "cli-dsh", "cli-codex"] | None = None
 
 
 class Reason(BaseModel):
@@ -64,7 +66,8 @@ def start_code_run(body: CodeRunCreate, user: User = Depends(current_user), s: S
         if req is None or req.project_id != p.id:
             raise api_error(404, "REQUIREMENT_NOT_FOUND", f"需求不存在：{body.requirement}")
         req_id = req.id
-    run = create_run(s, p, user, "code", body.task.splitlines()[0][:120], {"task": body.task}, req_id)
+    run = create_run(s, p, user, "code", body.task.splitlines()[0][:120], {"task": body.task}, req_id,
+                     runner=body.runner)
     mode = dispatch_run(run.id)
     return {"mode": mode, "run": run_out(s, reload_run(s, run.id), detail=True)}
 

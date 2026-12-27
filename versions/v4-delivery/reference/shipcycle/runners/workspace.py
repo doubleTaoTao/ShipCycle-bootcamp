@@ -99,6 +99,44 @@ class Workspace:
             return CommandResult(argv, 127, f"未找到命令：{argv[0]}")
         return CommandResult(argv, cp.returncode, (cp.stdout + cp.stderr)[-4000:])
 
+    _SKIP = ("__pycache__", ".pytest_cache", ".ruff_cache")
+
+    def changed_files(self) -> list[str]:
+        """Relative paths (/ separator) of files added or modified vs baseline, sorted."""
+        root_files = {str(p.relative_to(self.root)).replace("\\", "/")
+                      for p in self.root.rglob("*") if p.is_file()
+                      if not any(s in p.parts for s in self._SKIP)}
+        base_files = {str(p.relative_to(self.baseline)).replace("\\", "/")
+                      for p in self.baseline.rglob("*") if p.is_file()
+                      if not any(s in p.parts for s in self._SKIP)}
+        changed: list[str] = []
+        for rel in sorted(root_files):
+            if rel not in base_files:
+                changed.append(rel)
+            elif (self.root / rel).read_bytes() != (self.baseline / rel).read_bytes():
+                changed.append(rel)
+        return changed
+
+    def revert(self, paths: list[str]) -> None:
+        """Restore paths from baseline; delete those that have no baseline counterpart."""
+        for rel in paths:
+            src = self.baseline / rel
+            dst = self.root / rel
+            if src.is_file():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                import shutil as _shutil
+                _shutil.copy2(src, dst)
+            elif dst.exists():
+                dst.unlink()
+
+    def read_changes(self, paths: list[str]) -> dict[str, str | None]:
+        """Return file content for each path; None if the file was deleted from workspace."""
+        result: dict[str, str | None] = {}
+        for rel in paths:
+            p = self.root / rel
+            result[rel] = p.read_text(encoding="utf-8") if p.is_file() else None
+        return result
+
     def diff(self) -> str:
         chunks: list[str] = []
         names = {str(p.relative_to(d)) for d in (self.root, self.baseline) for p in d.rglob("*") if p.is_file()}

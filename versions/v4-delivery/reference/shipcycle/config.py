@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     workspaces_dir: str = "./data/workspaces"
     sample_repo_dir: str = "../../../shared/sample-repo"
     max_repairs: int = 2
+    runner_default: str = "harness"
 
     # harness limits
     harness_max_rounds: int = 8

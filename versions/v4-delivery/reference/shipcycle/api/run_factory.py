@@ -9,11 +9,12 @@ from shipcycle.store.tables_runs import Run
 
 
 def create_run(s: Session, project: Project, user: User, kind: str, title: str, inp: dict,
-               requirement_id: str | None = None) -> Run:
+               requirement_id: str | None = None, runner: str | None = None) -> Run:
     st = get_settings()
     project.run_seq += 1
     run = Run(id=new_id("run"), number=f"{project.key}-R-{project.run_seq}", project_id=project.id,
-              requirement_id=requirement_id, kind=kind, title=title[:256], runner=st.provider,
+              requirement_id=requirement_id, kind=kind, title=title[:256],
+              runner=runner or st.runner_default,
               max_repairs=st.max_repairs, initiator_id=user.id, responsible_id=user.id,
               trace_id=new_trace_id(), input=inp)
     s.add(run)

@@ -5,19 +5,13 @@ from shipcycle.engine import states as S
 from shipcycle.engine.cycle import decide
 from shipcycle.engine.events import set_state
 from shipcycle.engine.recorder import DbRecorder
+from shipcycle.engine.runner import CodeContext, get_runner
 from shipcycle.engine.verify import failure_feedback, verify_code
-from shipcycle.harness.loop import Limits, run_harness
-from shipcycle.harness.tools import make_code_tools
 from shipcycle.runners.providers import get_provider
 from shipcycle.runners.providers.base import ProviderError
 from shipcycle.runners.workspace import Workspace
 from shipcycle.store.db import new_session
 from shipcycle.store.tables_runs import Run, RunCycle
-
-CODE_SYSTEM = ("你是一名严谨的后端工程师，在一个 Python 仓库里完成受控的代码任务。\n"
-               "规则：先用 list_files / read_file 了解代码；用 write_file 写入完整文件内容；"
-               "可用 run_command 运行 ruff check 或 python -m pytest 自检；只改与任务相关的文件；"
-               "完成后不再调用工具，用一两句话总结改动。")
 
 CLARIFY_MAX_ATTEMPTS = 2  # one corrective retry; the human still accepts or rejects the result
 
@@ -102,8 +96,6 @@ def _code(s, run: Run, provider, settings) -> None:
     ws = Workspace.open_existing(settings.workspaces_dir, run.id)
     if ws is None:
         ws = Workspace.create(settings.workspaces_dir, run.id, settings.sample_repo_dir)
-    tools = make_code_tools(settings.command_timeout_s)
-    limits = Limits(settings.harness_max_rounds, settings.harness_max_tokens, settings.harness_timeout_s)
     task = run.input.get("task", run.title)
     repairs = _repair_count(s, run)
     feedback: str | None = None
@@ -116,20 +108,21 @@ def _code(s, run: Run, provider, settings) -> None:
         s.add(cyc)
         run.cycle_count = seq
         set_state(s, run, S.EXECUTING, f"Cycle #{seq} 开始执行")
-        user = task if feedback is None else f"{task}\n\n{feedback}"
-        messages = [{"role": "system", "content": CODE_SYSTEM}, {"role": "user", "content": user}]
-        hr = run_harness(provider, messages, tools, ws, limits, DbRecorder(s, run, provider.name, provider.model, seq))
-        _add_tokens(run, hr.prompt_tokens, hr.completion_tokens)
-        cyc.harness_stop, cyc.rounds = hr.stop, hr.rounds
-        set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{hr.stop}，进入三关验证")
-        result = verify_code(ws, hr.stop, settings.command_timeout_s)
+        recorder = DbRecorder(s, run, provider.name, provider.model, seq)
+        ctx = CodeContext(task=task, feedback=feedback, recorder=recorder, cycle_seq=seq)
+        runner = get_runner(run.runner or settings.runner_default, provider, settings)
+        art = runner.run_code(ctx, ws)
+        _add_tokens(run, art.prompt_tokens, art.completion_tokens)
+        cyc.harness_stop, cyc.rounds = art.stop, art.rounds
+        set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{art.stop}，进入三关验证")
+        result = verify_code(ws, art.stop, settings.command_timeout_s)
         cyc.diff = ws.diff()
         cyc.verify_result = result
         d = decide(result, repairs, run.max_repairs, cyc.diff)
         cyc.decision, cyc.reason = d.action, d.reason
         run.verification = result
         if d.action == "review":
-            run.output = {"summary": hr.final_content, "diff": cyc.diff}
+            run.output = {"summary": art.final_content, "diff": cyc.diff}
             set_state(s, run, S.AWAITING_REVIEW, d.reason)
             return
         if d.action == "handoff":
