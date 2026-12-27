@@ -85,6 +85,8 @@ function IssueCard({ item, onOpen }: { item: BoardItem; onOpen: (num: string) =>
       )}
       <span className="issue-foot">
         <span className="owner"><span className="avatar">{req.assignee?.name?.[0] || '·'}</span><span>{req.assignee?.name || '未分配'}</span></span>
+        {item.ci_status && <span className={`ci-flag ci-${item.ci_status}`} data-ci={item.ci_status}>
+          {item.ci_status === 'pass' ? 'CI 通过' : item.ci_status === 'fail' ? 'CI 失败' : '待 CI'}</span>}
         <time dateTime={item.updated_at}>{ago(item.updated_at)}</time>
       </span>
     </button>

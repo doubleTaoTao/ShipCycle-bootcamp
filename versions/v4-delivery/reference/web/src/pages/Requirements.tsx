@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowClockwise, ArrowRight, Check, CheckSquareOffset, Code, LockSimple, MagicWand, Scroll, SealCheck,
+  ArrowClockwise, ArrowRight, Check, CheckSquareOffset, Code, LockSimple, MagicWand, Scroll, SealCheck, X,
 } from '@phosphor-icons/react';
 import { api, type Requirement, type Run, type SpecPackage } from '../api';
 import { Shell, useWorkbench } from '../shell';
 import {
-  Badge, DeliveryPath, ErrorView, KIND_LABEL, LIVE_STATES, Loading, NextBadge, RunBadge, SpecBadge, ago, nextTone, toast,
+  Badge, DeliveryPath, ErrorView, KIND_LABEL, LIVE_STATES, Loading, Modal, NextBadge, RunBadge, SpecBadge, ago, nextTone, toast,
 } from '../ui';
 
 function ClarPanel({ req, run }: { req: Requirement; run: Run | undefined }) {
@@ -158,6 +158,78 @@ function SpecPanel({ req, specs }: { req: Requirement; specs: SpecPackage[] | un
   );
 }
 
+function CodeTaskPanel({ req, specs }: { req: Requirement; specs: SpecPackage[] | undefined }) {
+  const nav = useNavigate();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [runner, setRunner] = useState<'harness' | 'cli-dsh' | 'cli-codex'>('harness');
+  const [modalError, setModalError] = useState('');
+
+  const hasConfirmed = (specs || []).some(sp => sp.status === 'confirmed');
+  const activeCode = (req.runs || []).some(x => x.kind === 'code' && LIVE_STATES.has(x.state));
+  const isActive = req.status === 'active';
+
+  const disabled = !isActive || !hasConfirmed || activeCode;
+  const disabledReason = !isActive ? '' : activeCode ? '已有进行中的代码任务' : !hasConfirmed ? '需先确认规格包' : '';
+
+  const submit = useMutation({
+    mutationFn: () => api.createCodeTask(req.number, runner),
+    onSuccess: (data) => { setModalOpen(false); nav(`/runs/${data.run.number}`); },
+    onError: (e: Error) => setModalError(e.message),
+  });
+
+  return (
+    <div className="panel">
+      <div className="panel-head"><h2>代码任务</h2></div>
+      <div className="panel-body">
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+          基于已确认的规格包自动生成代码，提交后可查看变更与 CI 状态。
+        </p>
+      </div>
+      <div className="run-foot">
+        <button className="btn btn-soft" type="button" disabled={disabled}
+          data-tip={disabledReason || undefined}
+          onClick={() => { setModalError(''); setModalOpen(true); }}>
+          <Code />创建代码任务
+        </button>
+        {disabledReason && <span className="faint" style={{ fontSize: 12.5 }}>{disabledReason}</span>}
+      </div>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} labelledBy="code-task-modal-title">
+        <form onSubmit={e => { e.preventDefault(); submit.mutate(); }} noValidate>
+          <div className="modal-head">
+            <div className="grow">
+              <h2 id="code-task-modal-title">创建代码任务</h2>
+              <p>选择执行器，系统将根据已确认规格包自动生成代码</p>
+            </div>
+            <button className="icon-btn" type="button" aria-label="关闭" onClick={() => setModalOpen(false)}><X /></button>
+          </div>
+          <div className="modal-body">
+            <div className="field">
+              <span>执行器</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
+                {(['harness', 'cli-dsh', 'cli-codex'] as const).map(opt => (
+                  <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r-block)', border: `1px solid ${runner === opt ? 'var(--accent)' : 'var(--border)'}`, background: runner === opt ? 'var(--accent-soft)' : 'var(--surface)', cursor: 'pointer', transition: 'border-color var(--dur), background var(--dur)' }}>
+                    <input type="radio" name="runner" value={opt} checked={runner === opt}
+                      onChange={() => setRunner(opt)} style={{ accentColor: 'var(--accent)' }} />
+                    <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{opt}</span>
+                    {opt === 'harness' && <span className="faint" style={{ fontSize: 12 }}>默认</span>}
+                  </label>
+                ))}
+              </div>
+            </div>
+            {modalError && <p className="form-error" role="alert">{modalError}</p>}
+          </div>
+          <div className="modal-foot">
+            <button className="btn" type="button" onClick={() => setModalOpen(false)}>取消</button>
+            <button className="btn btn-primary" type="submit" disabled={submit.isPending}>
+              <Code />{submit.isPending ? '创建中…' : '创建代码任务'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
 export function RequirementDetail() {
   const { id = '' } = useParams();
   const { user } = useWorkbench();
@@ -273,6 +345,7 @@ export function RequirementDetail() {
           <div className="req-right">
             <ClarPanel req={r} run={runQ.data} />
             <SpecPanel req={r} specs={specsQ.data} />
+            <CodeTaskPanel req={r} specs={specsQ.data} />
           </div>
         </div>
       </div>

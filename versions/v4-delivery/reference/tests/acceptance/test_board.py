@@ -9,6 +9,7 @@ from shipcycle.store.db import new_session
 from shipcycle.store.tables_core import Project, Requirement, User
 from shipcycle.store.tables_runs import Run
 from shipcycle.store.tables_specs import WorkflowStep
+from tests.conftest import GOOD_REFUND, active_requirement, code_cycle
 
 ANALYZE = {
     "user_story": "作为客服专员，我希望发起退款时校验金额不超过可退余额，以便避免超额退款造成资损。",
@@ -190,3 +191,22 @@ def test_specs_list_requires_membership_and_returns_packages(api, script_provide
     assert len(confirmed) == 1 and confirmed[0]["id"] == sp_id
     assert oliver.get("/projects/PAY/specs?status=draft").json() == []
     assert api("henry").get("/projects/MALL/specs").json() == []
+
+
+def test_board_ci_status_pending_for_verifying_code_run(api, script_provider, monkeypatch):
+    from shipcycle.config import get_settings
+    monkeypatch.setenv("CI_PROVIDER", "fake")
+    monkeypatch.setenv("CI_HOOK_TOKEN", "t0k3n")
+    monkeypatch.setenv("GIT_PROVIDER", "fake")
+    get_settings.cache_clear()
+    try:
+        req = active_requirement(api, script_provider)
+        script_provider(*code_cycle(GOOD_REFUND))
+        run = api("daniel").post(f"/requirements/{req['number']}/code-tasks", {}).json()["run"]
+        assert run["state"] == "verifying", f"expected verifying, got {run['state']}"
+        board = api("daniel").get("/projects/PAY/board").json()
+        it = _item(board, req["number"])
+        assert it["ci_status"] == "pending", f"expected pending, got {it['ci_status']}"
+        assert it["stage"] == "working"
+    finally:
+        get_settings.cache_clear()

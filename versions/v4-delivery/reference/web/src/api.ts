@@ -36,6 +36,7 @@ export type Run = {
   trace_id: string; prompt_tokens: number | null; completion_tokens: number | null; verification: Verification;
   created_at: string; started_at: string | null; finished_at: string | null;
   input?: Record<string, unknown>; output?: Record<string, unknown> | null;
+  ci_status?: string | null; pr_url?: string | null; head_sha?: string | null;
 };
 export type Cycle = {
   seq: number; input: { task: string; feedback: string | null }; diff: string | null; harness_stop: string | null;
@@ -132,6 +133,13 @@ export type SpecPackage = {
 };
 
 /* ---------- board ---------- */
+export type Diff = {
+  commit_hash: string; branch: string; files: string[]; patch: string;
+  diff_url: string; pr_url: string | null; cycle_seq: number; created_at: string;
+  rollback_command: string;
+};
+export type Change = Diff;
+
 export type BoardNextTone = 'neutral' | 'info' | 'success' | 'warn' | 'error' | 'accent';
 export type BoardNext = { code: string; label: string; tone: BoardNextTone; hint: string; min_role: string; actionable: boolean };
 export type BoardLatestRun = { id: string; number: string; kind: string; state: string; step_index: number | null;
@@ -139,7 +147,8 @@ export type BoardLatestRun = { id: string; number: string; kind: string; state: 
 export type BoardItem = {
   requirement: { id: string; number: string; title: string; status: string; assignee: UserBrief | null };
   stage: 'decision' | 'working' | 'review' | 'delivery'; phase: number; next: BoardNext;
-  latest_run: BoardLatestRun | null; latest_spec: { id: string; version: number; status: string } | null; updated_at: string;
+  latest_run: BoardLatestRun | null; latest_spec: { id: string; version: number; status: string } | null;
+  updated_at: string; ci_status: string | null;
 };
 export type BoardSummary = { decision: number; working: number; review: number; delivery: number; actionable: number; error: number };
 export type Board = { summary: BoardSummary; items: BoardItem[] };
@@ -194,6 +203,10 @@ export const api = {
   startSpecWorkflow: (reqId: string) => post<Started>(`/requirements/${reqId}/spec-workflow`),
   confirmSpec: (id: string) => post<SpecPackage>(`/specs/${id}/confirm`),
   runSteps: (runId: string) => req<WorkflowStep[]>(`/runs/${runId}/steps`),
+  createCodeTask: (reqNumber: string, runner: 'harness' | 'cli-dsh' | 'cli-codex') =>
+    req<{ run: Run }>(`/requirements/${reqNumber}/code-tasks`, { method: 'POST', body: JSON.stringify({ runner }) }),
+  runDiff: (runId: string) => req<Diff>(`/runs/${runId}/diff`),
+  runChanges: (runId: string) => req<Change[]>(`/runs/${runId}/changes`),
 };
 
 /* ---------- SSE via fetch (EventSource cannot send the identity header) ---------- */

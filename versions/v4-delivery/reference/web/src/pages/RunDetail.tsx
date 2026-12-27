@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowClockwise, Books, CaretRight, Check, CircleNotch, Cpu, HandPalm, MagicWand, Play, Scroll, ShieldCheck, Tray, Wrench, X,
+  ArrowClockwise, Books, CaretRight, Check, CircleNotch, Clipboard, Cpu, HandPalm, MagicWand, Play, Scroll, ShieldCheck, Tray, Wrench, X,
 } from '@phosphor-icons/react';
-import { api, streamRunEvents, type Cycle, type ModelCall, type Run, type ToolCall } from '../api';
+import { api, streamRunEvents, type Change, type Cycle, type ModelCall, type Run, type ToolCall } from '../api';
 import { Shell, useWorkbench } from '../shell';
 import { StepCard } from './Specs';
 import {
@@ -111,6 +111,121 @@ function WorkflowSteps({ runId }: { runId: string }) {
     <div className="panel-body timeline" style={{ borderTop: '1px solid var(--border-soft)' }}>
       {steps.length ? steps.map(st => <StepCard key={st.step_key} step={st} />)
         : <p className="faint" style={{ margin: 0 }}>没有步骤记录</p>}
+    </div>
+  );
+}
+
+function CiBadge({ status }: { status: string | null | undefined }) {
+  if (!status) return null;
+  const tone = status === 'pass' ? 'success' : status === 'fail' ? 'error' : 'neutral';
+  const label = status === 'pass' ? 'CI 通过' : status === 'fail' ? 'CI 失败' : '待 CI';
+  return <Badge tone={tone} size="sm">{label}</Badge>;
+}
+
+function PatchFile({ filename, patch }: { filename: string; patch: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = patch.split('\n');
+  return (
+    <details className="fold" open={open} onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><CaretRight className="caret" /><span className="mono">{filename}</span></summary>
+      <pre className="diff">
+        {lines.map((l, i) =>
+          <span key={i} className={l.startsWith('+') && !l.startsWith('+++') ? 'a' : l.startsWith('-') && !l.startsWith('---') ? 'd' : ''}>{l + '\n'}</span>
+        )}
+      </pre>
+    </details>
+  );
+}
+
+function parsePatchFiles(patch: string): { filename: string; patch: string }[] {
+  const parts = patch.split(/(?=^diff --git )/m);
+  return parts.filter(Boolean).map(block => {
+    const m = block.match(/^\+\+\+ b\/(.+)$/m) || block.match(/^diff --git a\/.+ b\/(.+)$/m);
+    return { filename: m ? m[1].trim() : '(unknown)', patch: block };
+  });
+}
+
+function ChangeView({ run }: { run: Run }) {
+  const { user } = useWorkbench();
+  const q = useQuery({ queryKey: ['changes', run.id, user], queryFn: () => api.runChanges(run.id), enabled: run.kind === 'code' });
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const copyCmd = (cmd: string) => {
+    navigator.clipboard.writeText(cmd).then(() => {
+      setCopied(cmd);
+      setTimeout(() => setCopied(null), 1800);
+    });
+  };
+
+  const scope = (run.input?.scope as { allowed_paths?: string[] } | undefined) ?? {};
+  const allowedPaths: string[] = scope.allowed_paths ?? [];
+  const reverted: string[] = (run.verification as Record<string, unknown> | null)?.boundary_reverted as string[] ?? [];
+
+  if (q.isLoading) return <div className="panel-body faint" style={{ borderTop: '1px solid var(--border-soft)' }}>加载变更…</div>;
+
+  const changes = q.data || [];
+
+  return (
+    <div style={{ borderTop: '1px solid var(--border-soft)' }}>
+      <div className="panel-head" style={{ padding: '10px 16px 8px' }}>
+        <h2>变更</h2>
+        <CiBadge status={run.ci_status} />
+      </div>
+
+      {changes.length === 0 ? (
+        <div className="panel-body faint">本次运行还没有提交</div>
+      ) : changes.map((c: Change, ci: number) => (
+        <div key={ci} style={{ borderTop: ci > 0 ? '1px solid var(--border-soft)' : undefined, padding: '12px 16px' }}>
+          {/* Affected files */}
+          {allowedPaths.length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <p className="sec-title" style={{ marginBottom: 6 }}>影响文件</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {[...new Set([...allowedPaths, ...reverted])].map(f => {
+                  const isReverted = reverted.includes(f);
+                  return (
+                    <span key={f} className="mono" style={{ fontSize: 12.5, color: isReverted ? 'var(--warn)' : 'var(--fg-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {f}
+                      {isReverted && <span style={{ fontSize: 11, fontFamily: 'var(--font)', fontWeight: 600, color: 'var(--warn)', background: 'color-mix(in srgb,var(--warn) 12%,var(--surface))', borderRadius: 4, padding: '1px 5px' }}>已回滚</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Per-file diff */}
+          {c.patch && (
+            <div style={{ marginBottom: 12 }}>
+              <p className="sec-title" style={{ marginBottom: 6 }}>文件差异</p>
+              {parsePatchFiles(c.patch).map(({ filename, patch }, fi) => (
+                <PatchFile key={fi} filename={filename} patch={patch} />
+              ))}
+            </div>
+          )}
+
+          {/* Rollback card */}
+          <div style={{ padding: '12px 14px', borderRadius: 'var(--r-block)', border: '1px solid var(--border-soft)', background: 'var(--surface-raised, var(--soft))', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <dl className="kv" style={{ margin: 0 }}>
+              <dt>Commit</dt><dd><span className="mono">{c.commit_hash}</span></dd>
+              <dt>分支</dt><dd><span className="mono">{c.branch}</span></dd>
+              <dt>PR</dt><dd>
+                {c.pr_url
+                  ? c.pr_url.startsWith('fake://')
+                    ? <span className="mono faint" style={{ fontSize: 12 }}>{c.pr_url}</span>
+                    : <a href={c.pr_url} target="_blank" rel="noopener noreferrer" className="link-accent">{c.pr_url}</a>
+                  : <span className="faint">—</span>}
+              </dd>
+            </dl>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <code className="mono" style={{ flex: 1, fontSize: 12, padding: '6px 10px', borderRadius: 6, background: 'var(--sunken)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.rollback_command}</code>
+              <button className="btn btn-sm" type="button" onClick={() => copyCmd(c.rollback_command)} title="复制回滚命令">
+                <Clipboard />{copied === c.rollback_command ? <Check /> : null}复制
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -279,6 +394,7 @@ export function RunDetail() {
                 : <p className="faint">等待第一轮开始…</p>}
             </div>
           </div>
+          <ChangeView run={r} />
         </>)}
         {live && <div className="run-foot">
           <button className="btn" type="button" disabled={act.isPending} onClick={askHandoff}><HandPalm />转人工</button>

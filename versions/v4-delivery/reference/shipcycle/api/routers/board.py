@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from shipcycle.api.deps import current_user, require_member, role_of
 from shipcycle.api.serialize import ts, user_brief
 from shipcycle.domain.board import LIVE_STATES, derive, summarize
+from shipcycle.engine.delivery import ci_status
 from shipcycle.store.db import get_session
 from shipcycle.store.tables_core import Project, Requirement, User
 from shipcycle.store.tables_runs import Run
@@ -48,6 +49,8 @@ def board_item(s: Session, req: Requirement, role: str | None, runs: list[Run] |
                     if r.kind == "workflow" and r.state in LIVE_STATES), None)
     step = progress.get(running.id) if running is not None else None
     out = derive(req, runs, specs, role, step_progress=step)
+    latest_code = next((r for r in sorted(runs, key=lambda x: x.created_at, reverse=True) if r.kind == "code"), None)
+    out["ci_status"] = ci_status(latest_code) if latest_code is not None else None
     out["requirement"] = {"id": req.id, "number": req.number, "title": req.title, "status": req.status,
                           "assignee": user_brief(s, req.assignee_id)}
     out["updated_at"] = ts(out["updated_at"])
