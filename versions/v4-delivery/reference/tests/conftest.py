@@ -93,3 +93,62 @@ def script_provider():
         set_provider_override(p)
         return p
     return use
+
+
+# ── shared workflow helper (used by test_review and test_code_tasks) ──────────
+
+_ANALYZE = {
+    "user_story": "作为客服专员，我希望发起退款时校验金额不超过可退余额，以便避免超额退款造成资损。",
+    "acceptance_criteria": [
+        "【正常】未超额：假如可退余额为 100 元，当客服发起 60 元退款，那么返回 200 且可退余额变为 40 元",
+        "【边界】恰好退完：假如可退余额为 40 元，当发起 40 元退款，那么返回 200 且可退余额变为 0",
+        "【异常】超额退款：假如可退余额为 40 元，当发起 41 元退款，那么返回 422，错误码 REFUND_AMOUNT_EXCEEDED",
+    ],
+    "open_questions": [],
+    "citations": [1],
+}
+
+_DESIGN_BASE = {
+    "contract": {
+        "method": "POST", "path": "/api/v1/refunds", "summary": "发起退款",
+        "request": {"path_params": [], "query_params": [],
+                    "body": [{"name": "order_id", "type": "string", "required": True,
+                               "description": "订单号"}]},
+        "response": {"status": 201,
+                     "body": [{"name": "refund_id", "type": "string", "required": True,
+                                "description": "退款单号"}]},
+        "errors": [{"code": "REFUND_AMOUNT_EXCEEDED", "http_status": 422, "when": "超过可退余额"}],
+    },
+    "tasks": ["[后端] 校验函数（domain；预估 2h）", "[后端] 接入接口（router；预估 2h）",
+              "[测试] 三类用例（pytest；预估 2h）"],
+    "citations": [1],
+}
+_REVIEW = {"verdict": "approve", "summary": "符合规范", "issues": [], "citations": [1]}
+
+
+def _wf_resp(payload):
+    import json as _json
+
+    from shipcycle.runners.providers.base import ModelResponse as MR
+    return MR(_json.dumps(payload, ensure_ascii=False), prompt_tokens=10, completion_tokens=5, latency_ms=1)
+
+
+def active_requirement(api, script_provider, *, design_path: str | None = None):
+    """Create a PAY requirement and walk it through clarify → spec → confirm → active."""
+    import copy
+
+    from shipcycle.seed import seed_knowledge
+    seed_knowledge()
+    design = copy.deepcopy(_DESIGN_BASE)
+    if design_path:
+        design["contract"]["path"] = design_path
+    daniel, oliver = api("daniel"), api("oliver")
+    req = daniel.post("/projects/PAY/requirements",
+                      {"title": "退款金额上限", "raw_text": "退款不能超过原订单金额"}).json()
+    daniel.post(f"/requirements/{req['number']}/clarify")
+    daniel.post(f"/requirements/{req['number']}/accept-clarification")
+    script_provider(_wf_resp(_ANALYZE), _wf_resp(design), _wf_resp(_REVIEW))
+    daniel.post(f"/requirements/{req['number']}/spec-workflow")
+    spec = daniel.get(f"/requirements/{req['number']}/specs").json()[0]
+    oliver.post(f"/specs/{spec['id']}/confirm")
+    return req

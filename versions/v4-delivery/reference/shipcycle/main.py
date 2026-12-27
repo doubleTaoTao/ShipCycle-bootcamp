@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from shipcycle.api.routers import board, knowledge, projects, requirements, runs, sessions, specs
+from shipcycle.api.routers import board, code_tasks, knowledge, projects, requirements, runs, sessions, specs
 from shipcycle.config import get_settings
 
 PREFIX = "/api/v1"
@@ -39,7 +39,7 @@ async def request_validation_error(_req: Request, exc: RequestValidationError):
         "code": "VALIDATION_ERROR", "message": f"{loc}：{msg}" if loc else msg}})
 
 
-for module in (projects, requirements, runs, sessions, knowledge, specs, board):
+for module in (projects, requirements, runs, sessions, knowledge, specs, board, code_tasks):
     app.include_router(module.router, prefix=PREFIX)
 
 

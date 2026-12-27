@@ -3,7 +3,7 @@ from shipcycle.config import get_settings
 from shipcycle.domain.clarify import validate_clarification
 from shipcycle.engine import states as S
 from shipcycle.engine.cycle import decide
-from shipcycle.engine.events import set_state
+from shipcycle.engine.events import emit, set_state
 from shipcycle.engine.recorder import DbRecorder
 from shipcycle.engine.runner import CodeContext, get_runner
 from shipcycle.engine.verify import failure_feedback, verify_code
@@ -115,8 +115,24 @@ def _code(s, run: Run, provider, settings) -> None:
         _add_tokens(run, art.prompt_tokens, art.completion_tokens)
         cyc.harness_stop, cyc.rounds = art.stop, art.rounds
         set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{art.stop}，进入三关验证")
+        # 变更边界：越界改动在验证前回滚并记事件，保证测试跑的就是将要提交的内容
+        scope = (run.input or {}).get("scope") or {}
+        prefixes = scope.get("allowed_paths") or []
+        reverted: list[str] = []
+        if prefixes:
+            outside = [f for f in art.changed_files
+                       if not any(f == pf or f.startswith(pf) for pf in prefixes)]
+            if outside:
+                ws.revert(outside)
+                reverted = outside
+                emit(s, "code.boundary_reverted", "run", run.id,
+                     actor_id=run.initiator_id,
+                     data={"cycle": seq, "files": outside})
         result = verify_code(ws, art.stop, settings.command_timeout_s,
                              contract=run.input.get("contract"))
+        if reverted:
+            result = dict(result)
+            result["boundary_reverted"] = reverted
         cyc.diff = ws.diff()
         cyc.verify_result = result
         d = decide(result, repairs, run.max_repairs, cyc.diff)
