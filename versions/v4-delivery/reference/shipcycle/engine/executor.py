@@ -1,7 +1,10 @@
 """execute_run(run_id): the single entry point used by both the RQ worker and inline mode."""
+from sqlalchemy import select
+
 from shipcycle.config import get_settings
 from shipcycle.domain.clarify import validate_clarification
 from shipcycle.engine import states as S
+from shipcycle.engine.ci import repair_count
 from shipcycle.engine.cycle import decide
 from shipcycle.engine.delivery import publish_changes
 from shipcycle.engine.events import emit, set_state
@@ -87,23 +90,22 @@ def clarify_feedback(errors: list[dict]) -> str:
         "\n只修正这些问题，其余内容保持不变，重新输出完整 json。"
 
 
-def _repair_count(s, run: Run) -> int:
-    from sqlalchemy import func, select
-    return s.scalar(select(func.count()).select_from(RunCycle).where(
-        RunCycle.run_id == run.id, RunCycle.decision == "repair")) or 0
-
-
 def _code(s, run: Run, provider, settings) -> None:
     # 打回或续跑时复用工作区；首次执行才从示例仓库复制
     ws = Workspace.open_existing(settings.workspaces_dir, run.id)
     if ws is None:
         ws = Workspace.create(settings.workspaces_dir, run.id, settings.sample_repo_dir)
     task = run.input.get("task", run.title)
-    repairs = _repair_count(s, run)
+    repairs = repair_count(s, run)
     feedback: str | None = None
     if run.state == S.REPAIRING:
         feedback = run.stop_reason or "评审打回，请按意见修复"
-        repairs += 1
+        # CI 触发的修复已把本轮 cycle 的 decision 写成 repair，计入 repair_count；
+        # 只有人工打回（cycle decision 仍是 review）才在这里额外加一。
+        latest = s.scalar(select(RunCycle).where(RunCycle.run_id == run.id)
+                          .order_by(RunCycle.seq.desc()))
+        if latest is None or latest.decision != "repair":
+            repairs += 1
     while True:
         seq = run.cycle_count + 1
         cyc = RunCycle(run_id=run.id, seq=seq, input={"task": task, "feedback": feedback})

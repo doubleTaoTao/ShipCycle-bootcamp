@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     # git / code delivery
     git_provider: str = "fake"              # fake | gitea
     ci_provider: str = "local"              # local | fake | gitea
+    ci_hook_token: str = ""                 # shared secret for POST /hooks/ci
     gitea_url: str = "http://gitea:3000"
     gitea_public_url: str = "http://localhost:3000"
     gitea_token: str = ""

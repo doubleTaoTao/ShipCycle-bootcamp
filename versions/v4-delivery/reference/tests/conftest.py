@@ -70,6 +70,12 @@ def api(db):
     return lambda login="daniel": As(client, login)
 
 
+@pytest.fixture
+def client(db):
+    from shipcycle.main import app
+    return TestClient(app)
+
+
 def code_cycle(content: str, i: int = 1) -> list[ModelResponse]:
     """One harness round that writes orders/refund.py, then a final answer with unknown usage."""
     call = ToolCallReq(f"w{i}", "write_file", json.dumps({"path": "orders/refund.py", "content": content}))

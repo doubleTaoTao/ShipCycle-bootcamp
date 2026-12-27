@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from shipcycle.api.deps import api_error, current_user, ensure_member, require_member, role_of
@@ -14,6 +14,7 @@ from shipcycle.api.run_factory import create_run, reload_run
 from shipcycle.api.serialize import redact_citations, run_out, ts
 from shipcycle.domain.requirement import advance
 from shipcycle.engine import states as S
+from shipcycle.engine.ci import repair_count
 from shipcycle.engine.events import set_state
 from shipcycle.engine.states import IllegalTransition
 from shipcycle.store.db import get_session, new_session
@@ -226,8 +227,7 @@ def reject_run(run_id: str, body: Reason | None = None, user: User = Depends(cur
     if r.kind != "code" or r.state != S.AWAITING_REVIEW:
         raise api_error(409, "ILLEGAL_TRANSITION", "只有待评审的代码运行可以打回")
     reason = (body or Reason()).reason
-    repairs = s.scalar(select(func.count()).select_from(RunCycle).where(
-        RunCycle.run_id == r.id, RunCycle.decision == "repair")) or 0
+    repairs = repair_count(s, r)
     if repairs < r.max_repairs:
         r = _transition(s, user, run_id, S.REPAIRING, f"{user.name} 打回：{reason}")
         mode = dispatch_run(r.id)
