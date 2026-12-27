@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from shipcycle.engine.delivery import ci_status
 from shipcycle.store.tables_core import ROLES, Requirement, Task, User
 from shipcycle.store.tables_runs import Run
 
@@ -68,7 +69,8 @@ def run_out(s: Session, r: Run, detail: bool = False) -> dict:
         "cycle_count": r.cycle_count, "max_repairs": r.max_repairs,
         "initiator": user_brief(s, r.initiator_id), "responsible": user_brief(s, r.responsible_id),
         "trace_id": r.trace_id, "prompt_tokens": r.prompt_tokens, "completion_tokens": r.completion_tokens,
-        "verification": r.verification,
+        "verification": r.verification, "pr_url": r.pr_url, "head_sha": r.head_sha,
+        "ci_status": ci_status(r),
         "created_at": ts(r.created_at), "started_at": ts(r.started_at), "finished_at": ts(r.finished_at),
     }
     if r.requirement_id:

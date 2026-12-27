@@ -3,7 +3,9 @@ from shipcycle.config import get_settings
 from shipcycle.domain.clarify import validate_clarification
 from shipcycle.engine import states as S
 from shipcycle.engine.cycle import decide
+from shipcycle.engine.delivery import publish_changes
 from shipcycle.engine.events import emit, set_state
+from shipcycle.engine.git_provider import GitError, get_git_provider
 from shipcycle.engine.recorder import DbRecorder
 from shipcycle.engine.runner import CodeContext, get_runner
 from shipcycle.engine.verify import failure_feedback, verify_code
@@ -140,7 +142,22 @@ def _code(s, run: Run, provider, settings) -> None:
         run.verification = result
         if d.action == "review":
             run.output = {"summary": art.final_content, "diff": cyc.diff}
-            set_state(s, run, S.AWAITING_REVIEW, d.reason)
+            git = get_git_provider(settings)
+            try:
+                change = publish_changes(s, run, ws, seq, git)
+            except GitError as e:
+                set_state(s, run, S.HANDED_OFF, f"提交失败：{e}")
+                return
+            if change is None and settings.ci_provider != "local":
+                set_state(s, run, S.HANDED_OFF, "没有可提交的改动")
+                return
+            if settings.ci_provider == "local":
+                if change:
+                    run.ci_ref = {"head_sha": run.head_sha, "conclusion": "pass", "source": "local"}
+                set_state(s, run, S.AWAITING_REVIEW, d.reason)
+                return
+            emit(s, "ci.waiting", "run", run.id, actor_id=run.initiator_id, data={})
+            # run stays in VERIFYING — do NOT call set_state here
             return
         if d.action == "handoff":
             set_state(s, run, S.HANDED_OFF, d.reason)
