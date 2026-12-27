@@ -10,11 +10,11 @@ jobs:
         run: python -m compileall -q .
         continue-on-error: true
       - name: lint
-        id: lint
+        id: ruff
         run: ruff check .
         continue-on-error: true
       - name: test
-        id: test
+        id: pytest
         run: python -m pytest -q
         continue-on-error: true
       - name: notify shipcycle
@@ -25,8 +25,8 @@ jobs:
           if [ -z "$RUN_ID" ]; then exit 0; fi
           FAILED=""
           [ "${{ steps.compile.outcome }}" = "failure" ] && FAILED="${FAILED}compile,"
-          [ "${{ steps.lint.outcome }}" = "failure" ] && FAILED="${FAILED}ruff,"
-          [ "${{ steps.test.outcome }}" = "failure" ] && FAILED="${FAILED}pytest,"
+          [ "${{ steps.ruff.outcome }}" = "failure" ] && FAILED="${FAILED}ruff,"
+          [ "${{ steps.pytest.outcome }}" = "failure" ] && FAILED="${FAILED}pytest,"
           FAILED="${FAILED%,}"
           if [ -z "$FAILED" ]; then
             CONCLUSION="pass"

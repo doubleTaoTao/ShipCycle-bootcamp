@@ -696,7 +696,7 @@
         </div>
         ${runFootHTML(it)}
       </div>
-      ${changesSectionHTML(run)}</div>`;
+      ${changesSectionHTML(it)}</div>`;
   }
   function applyRunAct(num, act) {
     const it = items.find(x => x.num === num);
@@ -775,9 +775,10 @@
     return `<div class="page"><div class="pagehead"><div><h1>${esc(proj.name)} <span class="mono faint">${proj.key}</span></h1><p>成员与角色；项目切换在左侧导航的「项目」分组里完成</p></div></div><div class="stub"><h2>成员</h2><ul>${Object.values(USERS).filter(u => proj.roles[u.login]).map(u => `<li><span class="avatar sm">${u.initial}</span>${u.name}<span class="faint mono">${u.login}</span><span class="badge" data-tone="${proj.roles[u.login] === 'owner' ? 'accent' : 'neutral'}" data-size="sm" style="margin-left:auto">${proj.roles[u.login]}</span></li>`).join('') || '<li>你还没有加入任何项目</li>'}</ul></div></div>`;
   }
 
-  function changesSectionHTML(run) {
+  function changesSectionHTML(it) {
+    const run = it.run;
     if (!run || run.kind !== 'code') return '';
-    const ci = run.ci;
+    const ci = it.ci;
     const ciHtml = ci
       ? `<div class="changes-ci"><span class="badge badge-ci" data-tone="${CI_TONE[ci] || 'neutral'}">${ci === 'pending' ? '<span class="lamp"></span>' : ph(ci === 'pass' ? 'check-circle' : 'warning-circle')}${CI_LABEL[ci] || ci}</span>${ci === 'pending' ? '<span class="faint" style="font-size:12.5px">Gitea Actions 正在检查，完成后自动回调</span>' : ci === 'fail' ? '<span class="faint" style="font-size:12.5px">编译、ruff 或 pytest 有步骤失败，将进入修复循环</span>' : '<span class="faint" style="font-size:12.5px">所有检查通过，可进行人工评审</span>'}</div>`
       : '';
