@@ -82,6 +82,28 @@ def test_code_run_records_runner(api, script_provider):
     assert zhou.post("/runs", {"project_key": "PAY", "task": "x", "runner": "shell"}).status_code == 422
 
 
+def test_code_run_with_cli_dsh(api, monkeypatch):
+    import sys
+    from pathlib import Path
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "fake_cli.py"
+    fake_bin = f"{sys.executable} {fixture.as_posix()} dsh good"
+    monkeypatch.setenv("CLI_DSH_BIN", fake_bin)
+    from shipcycle.config import get_settings
+    get_settings.cache_clear()
+    zhou = api("daniel")
+    run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"}).json()["run"]
+    assert run["runner"] == "cli-dsh" and run["state"] == "awaiting_review", run["stop_reason"]
+
+
+def test_code_run_with_unavailable_cli_ends_readably(api, monkeypatch):
+    monkeypatch.setenv("CLI_DSH_BIN", "no-such-dsh-binary")
+    from shipcycle.config import get_settings
+    get_settings.cache_clear()
+    zhou = api("daniel")
+    run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"}).json()["run"]
+    assert run["state"] == "handed_off"
+
+
 def test_state_changes_stream_with_reasons(api, script_provider):
     zhou = api("daniel")
     script_provider(*code_cycle(BAD_REFUND, 1), *code_cycle(GOOD_REFUND, 2))

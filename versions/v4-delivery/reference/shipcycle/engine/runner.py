@@ -87,8 +87,30 @@ def get_runner(
     if name == "harness":
         return HarnessRunner(provider, settings)
     if name in ("cli-dsh", "cli-codex"):
-        # CliExecutor is added in Task 2; until then raise with a clear message.
-        raise NotImplementedError(f"Runner '{name}' is implemented in Task 2")
+        import shlex
+
+        from shipcycle.engine.cli_executor import (
+            CLI_PROFILES,
+            CliExecutor,
+            CodexStreamParser,
+            DshStreamParser,
+        )
+        if name == "cli-dsh":
+            bin_cfg = settings.cli_dsh_bin
+            parser_factory = DshStreamParser
+        else:
+            bin_cfg = settings.cli_codex_bin
+            parser_factory = CodexStreamParser
+        argv = shlex.split(bin_cfg.replace("\\", "/")) + CLI_PROFILES[name]
+        return CliExecutor(
+            name=name,
+            argv=argv,
+            timeout_s=settings.cli_timeout_s,
+            stall_s=settings.cli_stall_s,
+            env={},
+            parser_factory=parser_factory,
+            _settings=settings,
+        )
     raise ValueError(
         f"未知执行器名称：'{name}'。有效值：{', '.join(RUNNER_NAMES)}"
     )

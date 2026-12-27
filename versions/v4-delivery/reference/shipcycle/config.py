@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     max_repairs: int = 2
     runner_default: str = "harness"
 
+    # CLI runners
+    cli_dsh_bin: str = "dsh"
+    cli_codex_bin: str = "codex"
+    cli_timeout_s: int = 600
+    cli_stall_s: int = 300
+    cli_codex_api_key: str = ""
+
     # harness limits
     harness_max_rounds: int = 8
     harness_max_tokens: int = 40000
