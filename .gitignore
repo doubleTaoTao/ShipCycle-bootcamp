@@ -72,6 +72,11 @@ docker-compose.override.yml
 *.tmp
 tmp/
 scratch/
+.tmp-outline/
+# shipcycle 冒烟 / 调试临时文件
+versions/v4-delivery/reference/.*.json
+versions/v4-delivery/reference/.smoke*.db
+versions/v4-delivery/reference/.smoke*.log
 
 # ============================================================
 # Claude Code / OMC 内部文件（所有层级）

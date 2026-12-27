@@ -1,2 +1,18 @@
+log:
+  level: info
+
+runner:
+  # registration result lives on the act_runner_data volume, so restarts do not re-register
+  file: /data/.runner
+  capacity: 1
+  # `runs-on: ubuntu-latest` runs in the locally built CI image (compose service ci_image)
+  labels:
+    - "ubuntu-latest:docker://shipcycle-ci:latest"
+
 container:
+  # join the compose network so jobs can reach gitea:3000 and api:8000 by service name
   network: shipcycle-v4_default
+  # the CI image is built locally and never pushed; pulling would fail
+  force_pull: false
+  # use the mounted host socket to start job containers, but do not hand it to the jobs
+  docker_host: "-"

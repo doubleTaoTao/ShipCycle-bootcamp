@@ -1,0 +1,14 @@
+# Job image for Gitea Actions: the same checks the platform's local gates run (compile / ruff / pytest).
+# Built by `docker compose --profile gitea up --build` (service ci_image); act_runner never pulls it.
+FROM python:3.12-slim
+
+# mirrors are optional build args; defaults are the upstream sources
+ARG DEBIAN_MIRROR=deb.debian.org
+ARG PIP_INDEX_URL=https://pypi.org/simple
+
+RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir --index-url "$PIP_INDEX_URL" "ruff>=0.8" "pytest>=8.3"

@@ -2,9 +2,20 @@ name: shipcycle-v4
 
 # POSTGRES_PASSWORD comes from .env (compose reads it automatically for ${...} interpolation)
 x-backend: &backend
-  build: .
+  build:
+    context: .
+    args:
+      # PyPI index used at build time; set PIP_INDEX_URL in .env to a nearby mirror
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
   env_file: .env
+  # `environment` wins over env_file: the same .env also drives local (SQLite / inline / host paths)
+  # runs, so every container-specific value is pinned here rather than trusted from .env.
   environment:
+    DATABASE_URL: ""
+    REDIS_URL: redis://redis:6379/0
+    RUN_MODE: queue
+    WORKSPACES_DIR: /data/workspaces
+    SAMPLE_REPO_DIR: /app/sample-repo
     DB_HOST: postgres
     DB_USER: shipcycle
     DB_NAME: shipcycle
@@ -56,28 +67,58 @@ services:
     depends_on:
       - api
 
-  # v4: local Git + CI pair; profile keeps them out of the default `docker compose up`
+  # v4: local Git + CI; the profile keeps these out of the default `docker compose up`
   gitea:
-    image: gitea/gitea:1.21
+    image: gitea/gitea:1.22
     profiles: ["gitea"]
+    environment:
+      # PR links stored on runs (html_url) are opened from the browser, so ROOT_URL is the host URL;
+      # CI jobs clone via http://gitea:3000 explicitly (deploy/gitea/ci.yml), not via ROOT_URL
+      GITEA__server__ROOT_URL: http://localhost:3000/
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__actions__ENABLED: "true"
     ports:
       - "3000:3000"
     volumes:
       - gitea_data:/data
-    networks:
-      - default
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      retries: 30
+
+  # job image for `runs-on: ubuntu-latest`; built locally, the service itself exits immediately
+  ci_image:
+    image: shipcycle-ci:latest
+    profiles: ["gitea"]
+    build:
+      context: ./deploy/gitea
+      dockerfile: Dockerfile.ci
+      args:
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    command: ["true"]
 
   act_runner:
-    image: gitea/act_runner
+    image: gitea/act_runner:0.2.11
     profiles: ["gitea"]
-    volumes:
-      - ./deploy/gitea/act_runner.yaml:/config.yaml:ro
+    depends_on:
+      gitea: { condition: service_healthy }
+      ci_image: { condition: service_completed_successfully }
     environment:
       CONFIG_FILE: /config.yaml
-    networks:
-      - default
+      GITEA_INSTANCE_URL: http://gitea:3000
+      # only read on first start (no /data/.runner yet); deploy/gitea/bootstrap.sh writes it into .env.
+      # `:-` not `:?` — compose interpolates the whole file even when the gitea profile is off.
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_TOKEN:-}
+      GITEA_RUNNER_NAME: shipcycle-runner
+    volumes:
+      - ./deploy/gitea/act_runner.yaml:/config.yaml:ro
+      - act_runner_data:/data
+      # act_runner starts job containers on the host daemon (they are siblings, not children)
+      - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   pgdata:
   workspaces:
   gitea_data:
+  act_runner_data:
