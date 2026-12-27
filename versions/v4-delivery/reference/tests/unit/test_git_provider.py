@@ -74,3 +74,17 @@ def test_gitea_delete_of_missing_blob_raises_git_error():
     with pytest.raises(GitError, match="delete"):
         GiteaProvider(settings, httpx.MockTransport(handler)).commit(
             "ai/run-PAY-R-3", {"orders/ghost.py": None}, "remove ghost")
+
+
+def test_gitea_diff_url_with_pr_returns_gitea_link():
+    g = GiteaProvider(settings)
+    from shipcycle.engine.git_provider import PRRef
+    pr = PRRef(number=42, url="fake://pulls/42")
+    url = g.diff_url(pr, "run_abc")
+    assert "/pulls/42/files" in url
+
+
+def test_gitea_diff_url_without_pr_returns_internal_endpoint():
+    g = GiteaProvider(settings)
+    url = g.diff_url(None, "run_abc")
+    assert url == "/api/v1/runs/run_abc/diff"
