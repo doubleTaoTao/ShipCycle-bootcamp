@@ -115,7 +115,8 @@ def _code(s, run: Run, provider, settings) -> None:
         _add_tokens(run, art.prompt_tokens, art.completion_tokens)
         cyc.harness_stop, cyc.rounds = art.stop, art.rounds
         set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{art.stop}，进入三关验证")
-        result = verify_code(ws, art.stop, settings.command_timeout_s)
+        result = verify_code(ws, art.stop, settings.command_timeout_s,
+                             contract=run.input.get("contract"))
         cyc.diff = ws.diff()
         cyc.verify_result = result
         d = decide(result, repairs, run.max_repairs, cyc.diff)

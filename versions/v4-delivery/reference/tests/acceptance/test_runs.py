@@ -55,7 +55,7 @@ def test_code_run_passes_gates_and_awaits_review(api, script_provider):
     assert (run["prompt_tokens"], run["completion_tokens"]) == (200, 50)
 
     cycles = zhou.get(f"/runs/{run['id']}/cycles").json()
-    assert [g["status"] for g in cycles[0]["verify_result"]["gates"]] == ["pass", "pass", "pass"]
+    assert [g["status"] for g in cycles[0]["verify_result"]["gates"]] == ["pass", "pass", "pass", "pass"]
     assert cycles[0]["decision"] == "review" and "REFUND_AMOUNT_EXCEEDED" in cycles[0]["diff"]
 
     calls = zhou.get(f"/runs/{run['id']}/model-calls").json()

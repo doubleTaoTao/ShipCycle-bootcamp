@@ -11,6 +11,7 @@ COMMAND_WHITELIST: tuple[tuple[str, ...], ...] = (
     ("ruff", "check"),
     ("pytest",),
     ("python", "-m", "pytest"),
+    ("python", "-m", "compileall"),
 )
 _IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".ruff_cache", ".venv")
 

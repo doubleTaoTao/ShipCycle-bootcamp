@@ -1,8 +1,9 @@
-"""Three gates for a code cycle: structure -> ruff -> pytest. Stops at the first failing gate."""
+"""Four gates for a code cycle: structure -> compile -> ruff -> pytest [-> contract]."""
 from shipcycle.runners.workspace import Workspace
 
 
-def verify_code(ws: Workspace, harness_stop: str, timeout_s: int) -> dict:
+def verify_code(ws: Workspace, harness_stop: str, timeout_s: int,
+                contract: dict | None = None) -> dict:
     gates: list[dict] = []
 
     ok = harness_stop == "completed"
@@ -11,14 +12,41 @@ def verify_code(ws: Workspace, harness_stop: str, timeout_s: int) -> dict:
     if not ok:
         return {"passed": False, "gates": gates}
 
-    for name, argv in (("ruff", ["ruff", "check", "."]), ("pytest", ["python", "-m", "pytest", "-q"])):
+    for name, argv in (
+        ("compile", ["python", "-m", "compileall", "-q", "."]),
+        ("ruff", ["ruff", "check", "."]),
+        ("pytest", ["python", "-m", "pytest", "-q"]),
+    ):
         r = ws.run(argv, timeout_s)
         passed = r.returncode == 0 and not r.timed_out
         detail = "" if passed else ("超时" if r.timed_out else r.output[-1500:])
         gates.append({"name": name, "status": "pass" if passed else "fail", "detail": detail})
         if not passed:
             return {"passed": False, "gates": gates}
+
+    if contract:
+        missing = _check_contract(ws, contract)
+        if missing:
+            detail = "契约错误码未在改动中出现：" + ", ".join(sorted(missing))
+            gates.append({"name": "contract", "status": "fail", "detail": detail})
+            return {"passed": False, "gates": gates}
+        gates.append({"name": "contract", "status": "pass", "detail": ""})
+
     return {"passed": True, "gates": gates}
+
+
+def _check_contract(ws: Workspace, contract: dict) -> list[str]:
+    """Return error codes from contract that do not appear in any changed file."""
+    codes = [e.get("code") for e in contract.get("errors") or [] if e.get("code")]
+    if not codes:
+        return []
+    changed = ws.changed_files()
+    if not changed:
+        return codes
+    combined = "\n".join(
+        ws.read_changes(changed).get(f) or "" for f in changed
+    )
+    return [c for c in codes if c not in combined]
 
 
 def failure_feedback(result: dict) -> str:
