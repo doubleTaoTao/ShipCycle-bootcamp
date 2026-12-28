@@ -5,7 +5,7 @@ from shipcycle.config import get_settings
 from shipcycle.domain.clarify import validate_clarification
 from shipcycle.engine import states as S
 from shipcycle.engine.ci import repair_count
-from shipcycle.engine.cycle import decide
+from shipcycle.engine.cycle import Decision, decide
 from shipcycle.engine.delivery import publish_changes
 from shipcycle.engine.events import emit, set_state
 from shipcycle.engine.git_provider import GitError, get_git_provider
@@ -91,6 +91,14 @@ def clarify_feedback(errors: list[dict]) -> str:
 
 
 def _code(s, run: Run, provider, settings) -> None:
+    def cancelled() -> bool:
+        # Don't hold a transaction across a long CLI call. The API may have
+        # cancelled, taken over, or resumed the run in a different process.
+        with new_session() as check:
+            active = select(Run.id).where(Run.id == run.id, Run.state == S.EXECUTING,
+                                          Run.cycle_count == run.cycle_count)
+            return check.scalar(active) is None
+
     # 打回或续跑时复用工作区；首次执行才从示例仓库复制
     ws = Workspace.open_existing(settings.workspaces_dir, run.id)
     if ws is None:
@@ -112,10 +120,15 @@ def _code(s, run: Run, provider, settings) -> None:
         s.add(cyc)
         run.cycle_count = seq
         set_state(s, run, S.EXECUTING, f"Cycle #{seq} 开始执行")
-        recorder = DbRecorder(s, run, provider.name, provider.model, seq)
-        ctx = CodeContext(task=task, feedback=feedback, recorder=recorder, cycle_seq=seq)
+        provider_name = provider.name if provider is not None else run.runner
+        provider_model = provider.model if provider is not None else run.runner
+        recorder = DbRecorder(s, run, provider_name, provider_model, seq)
+        ctx = CodeContext(task=task, feedback=feedback, recorder=recorder, cycle_seq=seq,
+                          cancelled=cancelled)
         runner = get_runner(run.runner or settings.runner_default, provider, settings)
         art = runner.run_code(ctx, ws)
+        if art.stop == "cancelled":
+            return  # the API already persisted the operator's decision
         _add_tokens(run, art.prompt_tokens, art.completion_tokens)
         cyc.harness_stop, cyc.rounds = art.stop, art.rounds
         set_state(s, run, S.VERIFYING, f"Cycle #{seq} 工具循环停止：{art.stop}，进入三关验证")
@@ -138,8 +151,14 @@ def _code(s, run: Run, provider, settings) -> None:
             result = dict(result)
             result["boundary_reverted"] = reverted
         cyc.diff = ws.diff()
+        # 启动失败或超时需要排查执行环境。保留本轮改动和诊断，供人工续跑。
+        if runner.name.startswith("cli-") and art.stop in {"cli_error", "timeout"}:
+            detail = f"{runner.name} 执行失败（{art.stop}）：{art.final_content or '请检查执行器配置'}"
+            result["gates"][0]["detail"] = detail
+            d = Decision("handoff", detail)
+        else:
+            d = decide(result, repairs, run.max_repairs, cyc.diff)
         cyc.verify_result = result
-        d = decide(result, repairs, run.max_repairs, cyc.diff)
         cyc.decision, cyc.reason = d.action, d.reason
         run.verification = result
         if d.action == "review":
@@ -183,7 +202,10 @@ def execute_run(run_id: str) -> None:
         if not resumable:
             return  # idempotent: duplicate enqueue or already handled
         try:
-            provider = get_provider(settings)
+            # External CLI runners own their model/authentication. Do not construct
+            # a platform DeepSeek provider just to pass it through an unused slot.
+            cli_run = run.kind == "code" and run.runner in {"cli-dsh", "cli-codex"}
+            provider = None if cli_run else get_provider(settings)
             if run.kind == "clarify":
                 _clarify(s, run, provider)
             elif run.kind == "code":

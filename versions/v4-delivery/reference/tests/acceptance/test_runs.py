@@ -1,8 +1,17 @@
 """验收 2：启动一次 AI 任务，能查询运行编号、执行人、结果和验证状态。"""
 import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
+import pytest
+
+from shipcycle.config import get_settings
 from shipcycle.runners.providers.base import ModelResponse
 from tests.conftest import BAD_REFUND, GOOD_REFUND, code_cycle
+
+FAKE_CLI = Path(__file__).resolve().parents[1] / "fixtures" / "fake_cli.py"
 
 
 def _new_req(zhou):
@@ -83,25 +92,98 @@ def test_code_run_records_runner(api, script_provider):
 
 
 def test_code_run_with_cli_dsh(api, monkeypatch):
-    import sys
-    from pathlib import Path
-    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "fake_cli.py"
-    fake_bin = f"{sys.executable} {fixture.as_posix()} dsh good"
+    fake_bin = f'"{sys.executable}" "{FAKE_CLI.as_posix()}" dsh good'
     monkeypatch.setenv("CLI_DSH_BIN", fake_bin)
-    from shipcycle.config import get_settings
     get_settings.cache_clear()
     zhou = api("daniel")
     run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"}).json()["run"]
     assert run["runner"] == "cli-dsh" and run["state"] == "awaiting_review", run["stop_reason"]
 
 
-def test_code_run_with_unavailable_cli_ends_readably(api, monkeypatch):
+def test_retry_keeps_cli_runner_after_fixing_its_configuration(api, monkeypatch):
+    monkeypatch.setenv("RUNNER_DEFAULT", "harness")
     monkeypatch.setenv("CLI_DSH_BIN", "no-such-dsh-binary")
-    from shipcycle.config import get_settings
+    get_settings.cache_clear()
+    user = api("daniel")
+    first = user.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"}).json()["run"]
+    assert first["state"] == "handed_off"
+
+    monkeypatch.setenv("CLI_DSH_BIN", f'"{sys.executable}" "{FAKE_CLI.as_posix()}" dsh good')
+    get_settings.cache_clear()
+    fresh = user.post(f"/runs/{first['id']}/retry").json()["run"]
+    assert fresh["id"] != first["id"] and fresh["runner"] == "cli-dsh"
+    assert fresh["state"] == "awaiting_review", fresh["stop_reason"]
+
+
+def test_retry_legacy_runner_falls_back_to_default(api, monkeypatch):
+    from shipcycle.store.db import new_session
+    from shipcycle.store.tables_runs import Run
+
+    monkeypatch.setenv("RUNNER_DEFAULT", "cli-dsh")
+    monkeypatch.setenv("CLI_DSH_BIN", "no-such-dsh-binary")
+    get_settings.cache_clear()
+    user = api("daniel")
+    first = user.post("/runs", {"project_key": "PAY", "task": "补校验"}).json()["run"]
+    with new_session() as s:
+        s.get(Run, first["id"]).runner = "legacy-runner"
+        s.commit()
+    fresh = user.post(f"/runs/{first['id']}/retry").json()["run"]
+    assert fresh["runner"] == "cli-dsh" and fresh["state"] == "handed_off"
+
+
+def test_codex_works_without_platform_deepseek_credentials(api, monkeypatch):
+    monkeypatch.setenv("PROVIDER", "deepseek")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "")
+    monkeypatch.setenv("CLI_CODEX_BIN", f'"{sys.executable}" "{FAKE_CLI.as_posix()}" codex good')
+    monkeypatch.setenv("CLI_CODEX_API_KEY", "test-only")
+    get_settings.cache_clear()
+    user = api("daniel")
+    run = user.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-codex"}).json()["run"]
+    assert run["state"] == "awaiting_review", run["stop_reason"]
+    assert run["prompt_tokens"] == 120 and "REFUND_AMOUNT_EXCEEDED" in run["output"]["diff"]
+
+
+@pytest.mark.parametrize(("runner", "stop", "diagnostic"), [
+    ("cli-dsh", "cli_error", "no-such-dsh-binary"),
+    ("cli-codex", "timeout", "超时"),
+])
+def test_cli_process_failure_hands_off_once_with_diagnostic(api, monkeypatch, runner, stop, diagnostic):
+    monkeypatch.setenv("CLI_DSH_BIN", "no-such-dsh-binary")
+    monkeypatch.setenv("CLI_CODEX_BIN", f'"{sys.executable}" "{FAKE_CLI.as_posix()}" codex sleep')
+    monkeypatch.setenv("CLI_CODEX_API_KEY", "test-only")
+    monkeypatch.setenv("CLI_TIMEOUT_S", "1")
     get_settings.cache_clear()
     zhou = api("daniel")
-    run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"}).json()["run"]
+    run = zhou.post("/runs", {"project_key": "PAY", "task": "补校验", "runner": runner}).json()["run"]
     assert run["state"] == "handed_off"
+    assert run["cycle_count"] == 1
+    assert runner in run["stop_reason"] and diagnostic in run["stop_reason"]
+    [cycle] = zhou.get(f"/runs/{run['id']}/cycles").json()
+    assert cycle["harness_stop"] == stop and cycle["decision"] == "handoff"
+    assert cycle["reason"] == run["stop_reason"]
+    assert cycle["verify_result"] == run["verification"]
+    [gate] = cycle["verify_result"]["gates"]
+    assert gate["name"] == "structure" and gate["status"] == "fail"
+    assert diagnostic in gate["detail"]
+
+
+def test_cancel_releases_the_cli_worker_and_preserves_the_operator_decision(api, monkeypatch):
+    monkeypatch.setenv("CLI_DSH_BIN", f'"{sys.executable}" "{FAKE_CLI.as_posix()}" dsh sleep')
+    monkeypatch.setenv("CLI_TIMEOUT_S", "30")
+    monkeypatch.setenv("CLI_STALL_S", "30")
+    get_settings.cache_clear()
+    user = api("daniel")
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        pending = worker.submit(user.post, "/runs", {"project_key": "PAY", "task": "补校验", "runner": "cli-dsh"})
+        deadline = time.monotonic() + 5
+        while not list(Path(get_settings().workspaces_dir).glob("*/repo/started.txt")):
+            assert time.monotonic() < deadline and not pending.done()
+            time.sleep(0.05)
+        stopped = user.post("/runs/PAY-R-1/cancel", {"reason": "停止执行"}).json()
+        result = pending.result(timeout=6).json()["run"]
+    assert result["state"] == stopped["state"] == "cancelled"
+    assert result["stop_reason"] == stopped["stop_reason"] and "停止执行" in result["stop_reason"]
+    assert result["cycle_count"] == 1 and not result["pr_url"]
 
 
 def test_state_changes_stream_with_reasons(api, script_provider):

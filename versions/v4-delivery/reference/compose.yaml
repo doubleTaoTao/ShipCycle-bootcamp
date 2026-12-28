@@ -23,6 +23,9 @@ x-backend: &backend
     KNOWLEDGE_DIR: /app/knowledge
   volumes:
     - workspaces:/data/workspaces
+    # Keep the running dev containers aligned with the checked-out reference
+    # code without reinstalling Python dependencies for every source change.
+    - ./shipcycle:/app/shipcycle:ro
     - ../../../shared/sample-repo:/app/sample-repo:ro
     - ../../../shared/knowledge:/app/knowledge:ro
   depends_on:
@@ -36,6 +39,8 @@ services:
       POSTGRES_USER: shipcycle
       POSTGRES_DB: shipcycle
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -45,6 +50,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    ports:
+      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s

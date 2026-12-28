@@ -8,6 +8,8 @@ from shipcycle.harness.loop import HarnessResult, Limits, run_harness
 from shipcycle.harness.tools import make_code_tools
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from shipcycle.config import Settings
     from shipcycle.runners.providers.base import Provider
     from shipcycle.runners.workspace import Workspace
@@ -21,11 +23,12 @@ class CodeContext:
     feedback: str | None
     recorder: object  # Recorder protocol
     cycle_seq: int
+    cancelled: Callable[[], bool] | None = None
 
 
 @dataclass
 class RunArtifact:
-    stop: str  # completed | max_rounds | max_tokens | timeout | cli_error
+    stop: str  # completed | max_rounds | max_tokens | timeout | cli_error | cancelled
     rounds: int
     final_content: str | None
     prompt_tokens: int | None
@@ -81,13 +84,17 @@ class HarnessRunner:
 
 def get_runner(
     name: str,
-    provider: Provider,
+    provider: Provider | None,
     settings: Settings,
 ) -> Runner:
     if name == "harness":
+        if provider is None:
+            raise ValueError("harness runner requires a model provider")
         return HarnessRunner(provider, settings)
     if name in ("cli-dsh", "cli-codex"):
         import shlex
+        import shutil
+        from pathlib import Path
 
         from shipcycle.engine.cli_executor import (
             CLI_PROFILES,
@@ -101,7 +108,16 @@ def get_runner(
         else:
             bin_cfg = settings.cli_codex_bin
             parser_factory = CodexStreamParser
-        argv = shlex.split(bin_cfg.replace("\\", "/")) + CLI_PROFILES[name]
+        # dotenv removes outer quotes. Prefer the entire executable path before
+        # tokenizing a command prefix such as python "path with spaces/cli.py".
+        command = bin_cfg.strip()
+        if Path(command).is_file():
+            argv = [str(Path(command).resolve())]
+        else:
+            argv = shlex.split(command.replace("\\", "/")) or [""]
+            # On Windows, CreateProcess doesn't search PATHEXT for .cmd wrappers.
+            argv[0] = shutil.which(argv[0]) or argv[0]
+        argv += CLI_PROFILES[name]
         return CliExecutor(
             name=name,
             argv=argv,

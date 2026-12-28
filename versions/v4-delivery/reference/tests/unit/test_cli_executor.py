@@ -14,7 +14,7 @@ from shipcycle.engine.cli_executor import (
     DshStreamParser,
     cli_env,
 )
-from shipcycle.engine.runner import CodeContext
+from shipcycle.engine.runner import CodeContext, get_runner
 from shipcycle.runners.workspace import Workspace
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_cli.py"
@@ -121,6 +121,14 @@ def test_cli_timeout(ws):
     assert art.stop == "timeout"
 
 
+def test_cancel_stops_a_silent_cli_before_stall_timeout(ws):
+    start = time.monotonic()
+    task = CodeContext(task="x", feedback=None, recorder=None, cycle_seq=1,
+                       cancelled=lambda: time.monotonic() - start > 0.2)
+    result = make_executor("codex", "sleep").run_code(task, ws)
+    assert result.stop == "cancelled" and time.monotonic() - start < 5
+
+
 def test_cli_unavailable_binary(ws):
     art = CliExecutor(
         "cli-dsh", ["no-such-dsh-binary", "--json"], 30, 30, {}, DshStreamParser,
@@ -157,6 +165,110 @@ def test_cli_env_dsh_home_and_deepseek_key(ws, monkeypatch):
 
 def test_cli_env_codex_key_overrides_host(ws, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "host-key")
+    monkeypatch.setenv("CODEX_HOME", "host-home")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://host.invalid/v1")
     env = cli_env("cli-codex", _settings_with_key(codex_key="sk-c"), "run_1", str(ws.root.parent))
     assert env["OPENAI_API_KEY"] == "sk-c"
     assert env["CODEX_API_KEY"] == "sk-c"
+    assert Path(env["CODEX_HOME"]) == ws.root.parent / "run_1" / "home" / "codex"
+    assert Path(env["CODEX_HOME"]).is_dir()
+    assert "OPENAI_BASE_URL" not in env
+
+
+def test_codex_inherits_host_login_and_windows_shell_environment(ws, monkeypatch):
+    host = str(ws.root.parent / "host home")
+    monkeypatch.setenv("CODEX_HOME", host)
+    monkeypatch.setenv("SYSTEMDRIVE", "C:")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://host.invalid/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "host-key")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "other-key")
+    monkeypatch.setenv("GITEA_TOKEN", "test-token")
+    env = cli_env("cli-codex", _settings_with_key(), "run_1", str(ws.root.parent))
+    assert env["CODEX_HOME"] == host
+    assert env["OPENAI_BASE_URL"] == "https://host.invalid/v1"
+    assert env["OPENAI_API_KEY"] == "host-key"
+    assert env["SYSTEMDRIVE"] == "C:"
+    assert not {"DEEPSEEK_API_KEY", "GITEA_TOKEN"} & env.keys()
+    monkeypatch.delenv("CODEX_HOME")
+    assert "CODEX_HOME" not in cli_env("cli-codex", _settings_with_key(), "run_1", str(ws.root.parent))
+
+
+def test_missing_codex_provider_env_identifies_the_setting(ws):
+    result = make_executor("codex", "missing_env").run_code(ctx, ws)
+    assert result.stop == "cli_error" and "OPENAI_API_KEY" in result.final_content
+
+
+def test_host_login_is_consumed_only_by_codex(ws, monkeypatch):
+    home = ws.root.parent / "codex-profile"
+    home.mkdir()
+    (home / "auth.json").write_text('{"OPENAI_API_KEY":"private-test-value"}', encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    env = cli_env("cli-codex", _settings_with_key(), "run_1", str(ws.root.parent))
+    assert env["CODEX_HOME"] == str(home)
+    assert not {"OPENAI_API_KEY", "CODEX_API_KEY"} & env.keys()
+
+
+def test_dsh_messages_endpoint_is_separate_from_chat_completions(ws):
+    settings = _settings_with_key("key")
+    settings.deepseek_base_url = "https://api.deepseek.com"
+    env = cli_env("cli-dsh", settings, "run_1", str(ws.root.parent))
+    assert "DEEPSEEK_BASE_URL" not in env
+    settings.cli_dsh_base_url = "https://host.invalid/anthropic"
+    env = cli_env("cli-dsh", settings, "run_1", str(ws.root.parent))
+    assert env["DEEPSEEK_BASE_URL"] == "https://host.invalid/anthropic"
+
+
+def test_unquoted_executable_path_with_spaces_is_one_argument(tmp_path):
+    binary = tmp_path / "DeepSeek Harness" / "dsh.cmd"
+    binary.parent.mkdir()
+    binary.touch()
+    settings = _settings_with_key()
+    settings.cli_dsh_bin = str(binary)
+    runner = get_runner("cli-dsh", None, settings)
+    assert Path(runner.argv[0]) == binary
+    assert runner.argv[1] == "--profile"
+
+
+@pytest.mark.parametrize("cli", ["dsh", "codex"])
+def test_terminal_event_allows_normal_process_cleanup(ws, cli):
+    result = make_executor(cli, "cleanup").run_code(ctx, ws)
+    assert result.stop == "completed"
+    assert result.changed_files == ["clean_exit.txt"]
+
+
+def test_codex_completed_before_forced_cleanup_keeps_result(ws):
+    result = make_executor("codex", "slow_exit").run_code(ctx, ws, timeout_s=2)
+    assert result.stop == "completed" and result.changed_files == ["orders/refund.py"]
+    assert (result.final_content, result.prompt_tokens, result.completion_tokens) == ("完成", 120, 30)
+
+
+def test_real_nonzero_exit_after_success_is_still_an_error(ws):
+    result = make_executor("codex", "late_failure").run_code(ctx, ws)
+    assert result.stop == "cli_error" and "退出码 3" in result.final_content
+
+
+@pytest.mark.parametrize(("cli", "mode", "diagnostic"), [
+    ("dsh", "private_error", "HTTP_404"),
+    ("codex", "auth_stderr", "codex login"),
+    ("codex", "failed_zero", "codex login"),
+])
+def test_process_diagnostics_are_actionable_and_private(ws, cli, mode, diagnostic):
+    result = make_executor(cli, mode).run_code(ctx, ws)
+    assert result.stop == "cli_error"
+    assert diagnostic in result.final_content
+    assert "sk-example" not in result.final_content and "private-text" not in result.final_content
+
+
+def test_recovered_codex_stream_with_noise(ws):
+    result = make_executor("codex", "recovered").run_code(ctx, ws)
+    assert result.stop == "completed" and result.final_content == "完成"
+
+
+def test_timeout_includes_blocked_stdin(ws):
+    large = CodeContext(task="a" * 1_000_000, feedback=None, recorder=None, cycle_seq=1)
+    start = time.monotonic()
+    result = make_executor("dsh", "blocked_input").run_code(large, ws, timeout_s=1, stall_s=30)
+    assert result.stop == "timeout" and "总超时" in result.final_content
+    assert time.monotonic() - start < 3.5

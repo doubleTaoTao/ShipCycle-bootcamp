@@ -8,7 +8,8 @@ import pytest
 SAMPLE_REPO = Path(__file__).resolve().parents[4] / "shared" / "sample-repo"
 KNOWLEDGE_DIR = Path(__file__).resolve().parents[4] / "shared" / "knowledge"
 os.environ.update(PROVIDER="fake", RUN_MODE="inline", SAMPLE_REPO_DIR=str(SAMPLE_REPO), MAX_REPAIRS="2",
-                  EMBEDDING_PROVIDER="fake", KNOWLEDGE_DIR=str(KNOWLEDGE_DIR))
+                  EMBEDDING_PROVIDER="fake", KNOWLEDGE_DIR=str(KNOWLEDGE_DIR),
+                  KNOWLEDGE_MIN_SCORE="0.20", GIT_PROVIDER="fake", CI_PROVIDER="local")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

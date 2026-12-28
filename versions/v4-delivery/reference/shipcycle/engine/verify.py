@@ -13,7 +13,9 @@ def verify_code(ws: Workspace, harness_stop: str, timeout_s: int,
         return {"passed": False, "gates": gates}
 
     for name, argv in (
-        ("compile", ["python", "-m", "compileall", "-q", "."]),
+        # A quick repair can keep both file size and mtime (1s precision).
+        # Regenerate bytecode so pytest exercises the current workspace.
+        ("compile", ["python", "-m", "compileall", "-q", "-f", "."]),
         ("ruff", ["ruff", "check", "."]),
         ("pytest", ["python", "-m", "pytest", "-q"]),
     ):

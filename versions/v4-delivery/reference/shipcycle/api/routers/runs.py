@@ -16,6 +16,7 @@ from shipcycle.domain.requirement import advance
 from shipcycle.engine import states as S
 from shipcycle.engine.ci import repair_count
 from shipcycle.engine.events import set_state
+from shipcycle.engine.runner import RUNNER_NAMES
 from shipcycle.engine.states import IllegalTransition
 from shipcycle.store.db import get_session, new_session
 from shipcycle.store.tables_core import Project, ProjectMember, Requirement, User
@@ -186,7 +187,12 @@ def retry_run(run_id: str, user: User = Depends(current_user), s: Session = Depe
         if active is not None:
             raise api_error(409, "WORKFLOW_IN_PROGRESS", "该需求已有进行中的规格工作流")
     p = s.get(Project, r.project_id)
-    fresh = create_run(s, p, user, r.kind, r.title, dict(r.input or {}), requirement_id=r.requirement_id)
+    # Preserve the selected route for code retries. Old rows with a removed
+    # runner fall back to the current default, while clarify/workflow retries
+    # keep their historical create_run behavior.
+    runner = r.runner if r.kind == "code" and r.runner in RUNNER_NAMES else None
+    fresh = create_run(s, p, user, r.kind, r.title, dict(r.input or {}),
+                      requirement_id=r.requirement_id, runner=runner)
     mode = dispatch_run(fresh.id)
     return {"mode": mode, "run": run_out(s, reload_run(s, fresh.id), detail=True)}
 

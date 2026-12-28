@@ -20,6 +20,8 @@ if hasattr(sys.stdin, "reconfigure"):
 cli = sys.argv[1]   # codex | dsh
 mode = sys.argv[2]  # see modes above
 
+if mode == "blocked_input":
+    time.sleep(4)
 prompt = sys.stdin.read()
 
 
@@ -77,12 +79,48 @@ elif mode == "fail":
               "reason": {"kind": "error", "error": {"message": "auth failed"}}, "text": ""})
     sys.exit(2)
 
+elif mode == "cleanup":
+    _good_events()
+    time.sleep(0.5)
+    Path("clean_exit.txt").write_text("ok", encoding="utf-8")
+
+elif mode == "slow_exit":
+    _write_refund()
+    _good_events()
+    time.sleep(30)
+
+elif mode == "late_failure":
+    _good_events()
+    sys.exit(3)
+
+elif mode == "failed_zero":
+    _out({"type": "turn.failed", "error": {"message": "Not logged in. Run codex login"}})
+
+elif mode == "missing_env":
+    _out({"type": "turn.failed", "error": {"message": "Missing environment variable: `OPENAI_API_KEY`."}})
+    sys.exit(1)
+
+elif mode == "private_error":
+    _out({"type": "final", "reason": {"kind": "error", "error": {
+        "code": "HTTP_404", "message": "Not Found sk-example-never-display private-text"}}})
+    sys.exit(1)
+
+elif mode == "auth_stderr":
+    print("Not logged in. Run codex login. private-text", file=sys.stderr)
+    sys.exit(1)
+
+elif mode == "recovered":
+    _out(None)
+    _out({"type": "error", "message": "Reconnecting 1/5"})
+    _good_events()
+
 elif mode == "no_terminal":
     # exits 0 but emits no terminal event
     _write_refund()
     sys.exit(0)
 
 elif mode == "sleep":
+    Path("started.txt").touch()
     time.sleep(10)
 
 elif mode == "echo_prompt":

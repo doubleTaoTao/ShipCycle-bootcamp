@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     # CLI runners
     cli_dsh_bin: str = "dsh"
+    cli_dsh_base_url: str = ""  # Messages root; empty uses dsh's own default
     cli_codex_bin: str = "codex"
     cli_timeout_s: int = 600
     cli_stall_s: int = 300

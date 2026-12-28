@@ -41,6 +41,19 @@ def test_compile_gate_fails_on_syntax_error(ws_plain):
     assert not r["passed"]
 
 
+def test_repair_recompiles_equal_size_edits_in_the_same_second(ws_plain):
+    import os
+
+    from shipcycle.engine.verify import verify_code
+    from tests.conftest import BAD_REFUND, GOOD_REFUND
+
+    for source, expected in [(BAD_REFUND, False), (GOOD_REFUND, True)]:
+        ws_plain.write_file("orders/refund.py", source)
+        os.utime(ws_plain.root / "orders/refund.py", (1700000000, 1700000000))
+        result = verify_code(ws_plain, "completed", 60)
+        assert result["passed"] is expected, result
+
+
 def test_contract_gate_pass_when_code_present(ws_good):
     from shipcycle.engine.verify import verify_code
     contract = {"errors": [{"code": "REFUND_AMOUNT_EXCEEDED"}]}

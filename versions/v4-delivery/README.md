@@ -8,7 +8,7 @@
 ## 本版本新增能力
 
 - **统一 Runner 接口**：`HarnessRunner` 与 `CliExecutor` 实现同一 `run_code(ctx, ws) → RunArtifact` 签名；调用方不感知底层；弹窗只选 Runner，GitProvider 跟随 `GIT_PROVIDER` 配置。
-- **CliExecutor**：子进程驱动 dsh / Codex CLI，读 JSONL 事件流，私有 HOME，超时与进程树清理；`CLI_DSH_BIN` / `CLI_CODEX_BIN` 可配置。
+- **CliExecutor** 通过 stdin 传入任务，从 JSONL 读取结果和用量。支持 Windows 路径、总超时与无输出超时。进程错误会在首轮转人工，代码检查失败仍按原有策略修复。
 - **GitProvider**：`fake`（离线，无依赖）与 `gitea` 两种实现；Runner 返回后自动建分支 `ai/run-{number}`、原子提交、开 PR，`pr_url` / `head_sha` 写回运行记录。
 - **CI 质量门禁**：`CI_PROVIDER=local` 时本地关卡即结论（默认，离线与 v3 行为一致）；`fake` 时 `inject_ci(run_id, conclusion, failed_steps)` 注入；`gitea` 时 Gitea Actions webhook 回传 `POST /api/v1/hooks/ci`。失败进修复循环，全绿后进 `awaiting_review`。
 - **变更记录与回滚点**：`code_changes` 表存 commit hash、影响文件、patch、diff_url；前端展示 CI 状态胶囊、文件清单、按文件折叠的 diff、回滚点命令。平台不执行 revert，只展示命令。
@@ -41,6 +41,40 @@ cp .env.example .env   # 编辑 .env，至少填 POSTGRES_PASSWORD
 docker compose up -d --build
 ```
 
+### Docker worker 与 Windows worker 并行执行
+
+```mermaid
+flowchart LR
+  api["FastAPI 分派任务"] --> a[["Redis · runs"]]
+  api --> b[["Redis · cli-runs"]]
+  a --> d["Docker worker<br/>对话、规格、Harness 等"]
+  b --> w["Windows worker<br/>DSH / Codex"]
+  d --> db[("PostgreSQL<br/>运行记录")]
+  w --> db
+```
+
+`RUN_MODE=queue` 时，每个任务只进入一条队列。两个 worker 可并行处理不同任务，各自维护工作区，共享运行记录。CLI 执行期间，Windows worker 每 2 秒检查一次运行状态。用户取消后，worker 会终止该任务的进程树，继续处理下一条任务。
+
+### 启动 Windows CLI worker
+
+Docker 镜像没有安装 dsh 或 Codex。Windows worker 停止时，新的 CLI 任务会留在 `ready`，普通任务仍可执行。重启 Docker 后也要确认主机 worker 在线。
+
+从 `versions/v4-delivery/reference` 目录启动。先按上文安装虚拟环境、启动 Compose。Windows 的 `.env` 需要使用本机可访问的配置，Compose 会为容器覆盖数据库、Redis 和工作区路径。下列命令适用于本地 Compose 的默认端口和数据库名。已配置 `DATABASE_URL` 时，请确认它指向同一套 PostgreSQL。未配置时，设置环境变量 `DB_PASSWORD` 与 Compose 的 `POSTGRES_PASSWORD` 一致。
+
+```powershell
+$env:GITEA_URL = "http://127.0.0.1:3000"
+$env:RUN_MODE = "queue"
+$env:REDIS_URL = "redis://127.0.0.1:6379/0"
+$env:SAMPLE_REPO_DIR = (Resolve-Path ../../../shared/sample-repo).Path
+$env:WORKSPACES_DIR = "./data/workspaces"
+$env:PYTHONIOENCODING = "utf-8"
+.\.venv\Scripts\rq.exe worker cli-runs --url $env:REDIS_URL --worker-class rq.SimpleWorker
+```
+
+- **DSH** 使用独立的 `DSH_HOME`。设置 `DEEPSEEK_API_KEY`。路径含空格时可以直接填完整的 `CLI_DSH_BIN`，例如 `D:/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd`。平台的 `DEEPSEEK_BASE_URL` 用于 Chat Completions。将 `CLI_DSH_BASE_URL` 留空即可使用 DSH 默认的 Messages 地址。自定义网关需提供 Messages 兼容根地址。
+- **Codex** 默认使用 worker 账户的 Codex 登录和配置。自定义模型服务如要求 `OPENAI_API_KEY`，请确认启动 worker 的进程环境包含该变量及匹配的 `CODEX_HOME` 和服务地址。设置 `CLI_CODEX_API_KEY` 会改为每次运行使用独立目录，不继承个人模型配置。执行器不读取登录文件。
+- **验证** 在已确认规格的需求上选择 CLI 创建代码任务。检查运行详情中的 Runner、变更文件、关卡和 CI。重试会保留原 Runner。若使用本地 Gitea，保留人工评审步骤。修改配置或代码后请重启对应的 worker 或 API，Compose 只读挂载源码，不会自动重新加载进程。
+
 ## 运行测试
 
 离线测试不需要任何 API Key（SQLite + FakeProvider + FakeEmbedding + FakeGit）：
@@ -51,7 +85,7 @@ PROVIDER=fake RUN_MODE=inline EMBEDDING_PROVIDER=fake GIT_PROVIDER=fake \
   .venv/Scripts/python -m pytest -q -p no:cacheprovider tests
 ```
 
-176 项测试全部通过（W1 15 + W2 21 + W3 29 + v4 111）。
+离线测试固定使用 FakeEmbedding 的校准阈值 0.20 和本地 CI，避免开发环境的 `.env` 干扰结果。
 
 ## 目录导览
 
@@ -59,11 +93,11 @@ PROVIDER=fake RUN_MODE=inline EMBEDDING_PROVIDER=fake GIT_PROVIDER=fake \
 
 | 路径 | 管什么 |
 |---|---|
-| `runners/__init__.py` | `Runner` Protocol、`CodeContext`、`RunArtifact`、`get_runner` |
-| `runners/providers/harness_runner.py` | 现有 DeepSeek Harness 实现 Runner 接口 |
-| `runners/providers/cli_executor.py` | dsh / Codex 子进程驱动，JSONL 事件解析 |
+| `engine/runner.py` | `Runner` Protocol、`CodeContext`、`RunArtifact`、`HarnessRunner`、`get_runner` |
+| `engine/cli_executor.py` | dsh / Codex 子进程驱动，JSONL 事件解析 |
+| `worker/dispatch.py` | 按运行种类和 Runner 分派工作队列 |
 | `engine/git_provider.py` | `GitProvider` Protocol、`FakeGitProvider`、`GiteaProvider` |
-| `engine/publish.py` | `publish_changes`：提交、PR、`code_changes` 落盘 |
+| `engine/delivery.py` | `publish_changes`、PR 与 `code_changes` 落盘 |
 | `engine/ci.py` | `verify_ci`、`apply_ci_result`、`inject_ci`（FakeCI） |
 | `api/routers/hooks.py` | `POST /api/v1/hooks/ci` |
 | `api/routers/changes.py` | `GET /runs/{id}/diff`、`GET /runs/{id}/changes` |
@@ -122,10 +156,6 @@ CI_PROVIDER=gitea
 ```bash
 docker compose --profile gitea up -d
 ```
-
-创建代码任务 → 确认规格包后在工作台发起代码运行 → 运行结束后 Gitea 出现分支与 PR → Actions 触发 → 回调平台 → 运行进 `awaiting_review` → 批准后需求进入「已交付」。
-
-真实联调（2026-12-27）已全链路验证：`HARNESS_MAX_ROUNDS/TOKENS/TIMEOUT` 需要按 `.env.example` 的默认值（16 / 120000 / 600）配置，低预算下 harness 会在完成前耗尽轮次或 token 并转人工。
 
 创建代码任务 → 确认规格包后在工作台发起代码运行 → 运行结束后 Gitea 出现分支与 PR → Actions 触发 → 回调平台 → 运行进 `awaiting_review` → 批准后需求进入「已交付」。
 
