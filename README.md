@@ -36,8 +36,8 @@
     <td colspan="2"><img src="docs/screenshots/req-detail-done.png" alt="需求详情 · 交付路径全部完成"></td>
   </tr>
   <tr>
-    <td><img src="smoke-test-3.jpg" alt="冒烟测试 3"></td>
-    <td><img src="smoke-test-4.jpg" alt="冒烟测试 4"></td>
+    <td><img src="docs/screenshots/smoke-test-3.jpg" alt="冒烟测试 3"></td>
+    <td><img src="docs/screenshots/smoke-test-4.jpg" alt="冒烟测试 4"></td>
   </tr>
 </table>
 
