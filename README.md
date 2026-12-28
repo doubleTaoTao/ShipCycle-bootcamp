@@ -24,13 +24,22 @@
 
 ## 界面预览
 
-![首页](docs/screenshots/home.png)
-
-![代码运行 · CI 通过](docs/screenshots/run-ci-pass.png)
-
-![需求详情 · 交付路径全部完成](docs/screenshots/req-detail-done.png)
-
-![需求抽屉 · 交付路径全部完成](docs/screenshots/board-drawer.png)
+<table>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/home.png" alt="首页"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/run-ci-pass.png" alt="代码运行 · CI 通过"></td>
+    <td><img src="docs/screenshots/board-drawer.png" alt="需求抽屉 · 交付路径全部完成"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/req-detail-done.png" alt="需求详情 · 交付路径全部完成"></td>
+  </tr>
+  <tr>
+    <td><img src="smoke-test-3.jpg" alt="冒烟测试 3"></td>
+    <td><img src="smoke-test-4.jpg" alt="冒烟测试 4"></td>
+  </tr>
+</table>
 
 ## 架构
 
