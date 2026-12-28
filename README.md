@@ -28,6 +28,10 @@
 
 ![代码运行 · CI 通过](docs/screenshots/run-ci-pass.png)
 
+![需求详情 · 交付路径全部完成](docs/screenshots/req-detail-done.png)
+
+![需求抽屉 · 交付路径全部完成](docs/screenshots/board-drawer.png)
+
 ## 架构
 
 ```mermaid
