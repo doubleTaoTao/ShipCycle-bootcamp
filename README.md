@@ -146,12 +146,20 @@ shipcycle-bootcamp/
 
 ## 技术栈
 
-| 层 | 选型 |
-|---|---|
-| 前端 | React 18 · TypeScript · Vite · TanStack Query · Phosphor Icons |
-| 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic |
-| 数据 | PostgreSQL 16（pgvector 镜像）· Redis 7 + RQ · SQLite（离线测试） |
-| 模型 | DeepSeek（OpenAI 兼容协议）；FakeProvider 仅用于离线测试 |
-| 向量 | FakeEmbedding（离线确定性哈希，1024 维）/ OpenAI 兼容 embeddings 接口（如 SiliconFlow BAAI/bge-m3） |
-| 质量 | ruff · pytest |
-| 部署 | Docker Compose |
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>🎨 前端</strong><br>React 18 · TypeScript · Vite<br>TanStack Query · Phosphor Icons</td>
+    <td width="50%" valign="top"><strong>⚙️ 后端</strong><br>Python 3.12 · FastAPI · Pydantic v2<br>SQLAlchemy 2 · Alembic</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>🗄️ 数据与队列</strong><br>PostgreSQL 16（pgvector 镜像）<br>Redis 7 + RQ · SQLite（离线测试）</td>
+    <td valign="top"><strong>🤖 模型</strong><br>DeepSeek（OpenAI 兼容协议）<br>FakeProvider（仅用于离线测试）</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>🔎 向量</strong><br>FakeEmbedding（离线确定性哈希，1024 维）<br>OpenAI 兼容 embeddings 接口<br>如 SiliconFlow BAAI/bge-m3</td>
+    <td valign="top"><strong>✅ 质量</strong><br>ruff · pytest</td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top"><strong>🚀 部署</strong><br>Docker Compose</td>
+  </tr>
+</table>
