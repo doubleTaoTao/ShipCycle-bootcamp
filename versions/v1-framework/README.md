@@ -1,5 +1,7 @@
 # ShipCycle v1.0 · 框架搭建
 
+> **仅限个人非商业自学。** 须保留 [ShipCycle](https://github.com/doubleTaoTao/ShipCycle-bootcamp) 项目名称和原仓库链接。即使标注出处，也不得擅自再分发或用于付费培训等商业活动。详见[个人学习许可](../../LICENSE)。
+
 平台骨架：项目、需求、运行领域模型，成员校验，最小 Harness，交付循环状态机，研发助理，以及 DeepSeek API 路线的端到端打通。
 
 - `reference/`：完整参考实现（FastAPI + SQLAlchemy + Alembic + React/Vite）

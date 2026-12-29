@@ -1,5 +1,7 @@
 # ShipCycle v2.0 · 知识库与规格工作流
 
+> **仅限个人非商业自学。** 须保留 [ShipCycle](https://github.com/doubleTaoTao/ShipCycle-bootcamp) 项目名称和原仓库链接。即使标注出处，也不得擅自再分发或用于付费培训等商业活动。详见[个人学习许可](../../LICENSE)。
+
 在 v1.0 基础上新增知识库、检索评估、顺序规格工作流与规格包，以及研发助理的只读 `rag_query` 工具。语料在仓库根目录的 `shared/knowledge/`。
 
 - `reference/`：完整参考实现（截至本版本）
