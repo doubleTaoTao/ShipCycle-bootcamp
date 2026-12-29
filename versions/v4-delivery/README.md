@@ -1,6 +1,8 @@
 # ShipCycle v4.0 · 代码交付循环
 
-> **仅限个人非商业自学。** 须保留 [ShipCycle](https://github.com/doubleTaoTao/ShipCycle-bootcamp) 项目名称和原仓库链接。即使标注出处，也不得擅自再分发或用于付费培训等商业活动。详见[个人学习许可](../../LICENSE)。
+> **作者本人**（GitHub 账号 doubleTaoTao）可自行开展付费培训等商业活动，并可另行授权。**获作者授权的个人或组织**可在授权范围内使用本项目。除非作者另有明确约定，仍须标注出处。
+>
+> **其他使用者**仅限个人非商业自学，须保留 [ShipCycle](https://github.com/doubleTaoTao/ShipCycle-bootcamp) 项目名称和原仓库链接。署名不代表获得商用或再分发许可。详见[个人学习许可](../../LICENSE)。
 
 在 v3.0 基础上接入统一 Runner 接口与 CliExecutor（dsh / Codex 两条 CLI 主线）、GitProvider（fake / gitea）、CI 质量门禁与 webhook 回传，以及代码变更记录与回滚点。
 

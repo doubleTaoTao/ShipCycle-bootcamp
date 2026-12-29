@@ -1,8 +1,10 @@
 # ShipCycle 企业级 AI 研发效能平台
 
-> **仅限个人非商业自学。** 本项目的源码和教学资料适用 [ShipCycle 个人学习许可](LICENSE)。即使标注出处，也不得擅自再分发或用于付费培训、会员社群、咨询交付等商业活动。
+> **作者本人**（GitHub 账号 doubleTaoTao）可自行开展付费培训等商业活动，并可另行授权。**获作者授权的个人或组织**可在授权范围内使用本项目。除非作者另有明确约定，仍须标注出处。
 >
-> 使用时须保留项目名称和原仓库链接。署名示例为 `来源：ShipCycle（https://github.com/doubleTaoTao/ShipCycle-bootcamp）`
+> **其他使用者**仅可按 [ShipCycle 个人学习许可](LICENSE) 进行个人非商业自学，须保留项目名称和原仓库链接。标注出处不代表获得商用或再分发许可。
+>
+> 署名示例为 `来源：ShipCycle（https://github.com/doubleTaoTao/ShipCycle-bootcamp）`
 
 平台把需求、规格、AI 运行、模型调用、工具调用、验证结果和审批放进同一套记录，让 AI 产出的每一处改动都能追溯到需求、输入、证据和责任人。
 
