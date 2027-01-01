@@ -11,6 +11,9 @@ x-backend: &backend
   # `environment` wins over env_file: the same .env also drives local (SQLite / inline / host paths)
   # runs, so every container-specific value is pinned here rather than trusted from .env.
   environment:
+    # RQ appends its working directory after site-packages. Prefer the same
+    # bind-mounted source as Uvicorn, even when the image contains an older wheel.
+    PYTHONPATH: /app
     DATABASE_URL: ""
     REDIS_URL: redis://redis:6379/0
     RUN_MODE: queue

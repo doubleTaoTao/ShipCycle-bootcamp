@@ -36,6 +36,18 @@ REVIEW = {"verdict": "approve", "summary": "符合规范", "issues": [], "citati
 BLOCKED = {"verdict": "changes_requested", "summary": "缺少幂等要求",
            "issues": [{"severity": "blocker", "area": "幂等", "description": "接口未要求 Idempotency-Key",
                        "evidence_refs": [1], "suggestion": "补充幂等约束"}], "citations": [1]}
+OUT_OF_SCOPE = {
+    "verdict": "changes_requested", "summary": "设计超出原始范围", "citations": [1],
+    "issues": [{"severity": "blocker", "area": "范围", "description": "错误地新增前端和落库任务",
+                "evidence_refs": [1], "suggestion": "删除前端和落库任务"}],
+}
+INCONSISTENT = {
+    "verdict": "changes_requested", "summary": "已删除越界任务，仍有两条建议", "citations": [1],
+    "issues": [{"severity": "major", "area": "业务边界", "description": "说明拒绝路径的落库职责",
+                "evidence_refs": [1]},
+               {"severity": "major", "area": "参数", "description": "明确非法类型的处理方",
+                "evidence_refs": [1]}],
+}
 
 
 @pytest.fixture(autouse=True)
@@ -91,6 +103,21 @@ def test_gate_failure_retries_with_feedback_and_keeps_attempts(api, script_provi
     assert a2["status"] == "passed" and "校验" in (a2["feedback"] or "")
 
 
+def test_fixed_upstream_route_is_corrected_before_review(api, script_provider):
+    u = api("henry")
+    req = _new_req(u, raw="只修复内部计算，沿用上游契约 POST /api/v1/refunds。")
+    scope = {"in_scope": ["修复内部计算"], "fixed_contract": "POST /api/v1/refunds"}
+    invented = dict(DESIGN, contract=dict(DESIGN["contract"], path="/internal-functions"))
+    provider = script_provider(*map(_resp, [dict(ANALYZE, scope=scope), invented, DESIGN, REVIEW]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "awaiting_review"
+    steps = u.get(f"/runs/{run['number']}/steps").json()
+    assert [s["attempt_count"] for s in steps] == [1, 2, 1]
+    assert steps[1]["attempts"][0]["gate"]["reason"] == "invalid_output"
+    assert "contract.path" in provider.calls[2][1]["content"]
+    assert "/internal-functions" not in provider.calls[-1][1]["content"]
+
+
 def test_retry_exhaustion_hands_off(api, script_provider):
     u = api("daniel")
     req = _new_req(u)
@@ -124,6 +151,49 @@ def test_rereview_receives_previous_blockers(api, script_provider):
     first_review, second_review = p.calls[2][1]["content"], p.calls[4][1]["content"]
     assert "上一轮阻断问题" not in first_review
     assert "## 上一轮阻断问题" in second_review and "接口未要求 Idempotency-Key" in second_review
+
+
+def test_correct_inconsistent_rereview_without_revising_design_again(api, script_provider):
+    """PAY-R-34: a revised design still has a separate review correction budget."""
+    u = api("henry")
+    req = _new_req(u, raw="只改退款函数和单元测试，事务和幂等由上游负责。")
+    scope = {"in_scope": ["校验可退余额"], "excluded": ["前端改造"],
+             "upstream": ["订单服务管理事务"], "open_questions": []}
+    design = dict(DESIGN, tasks=["[后端] 校验余额（函数；预估 1h）", "[测试] 覆盖超限（单测；预估 1h）",
+                                 "[测试] 覆盖正常退款（单测；预估 1h）"])
+    first = dict(DESIGN, tasks=[*design["tasks"], "[前端] 预校验（表单；预估 1h）", "[数据] 落库（表；预估 2h）"])
+    p = script_provider(*map(_resp, [dict(ANALYZE, scope=scope), first, OUT_OF_SCOPE, design,
+                                     INCONSISTENT, dict(INCONSISTENT, verdict="approve")]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "awaiting_review"
+    steps = u.get(f"/runs/{run['number']}/steps").json()
+    assert [s["attempt_count"] for s in steps] == [1, 2, 3]
+    assert [a["gate"]["reason"] for a in steps[2]["attempts"]] == ["blocked", "inconsistent_review", "passed"]
+    assert all("订单服务管理事务" in call[1]["content"] for call in p.calls[1:])
+    correction = p.calls[-1][1]["content"]
+    assert OUT_OF_SCOPE["issues"][0]["description"] in correction
+    assert INCONSISTENT["summary"] in correction
+    assert all(issue["description"] in correction for issue in INCONSISTENT["issues"])
+    specs = u.get(f"/requirements/{req['number']}/specs").json()
+    assert len(specs) == 1 and specs[0]["status"] == "draft"
+    result = u.get(f"/specs/{specs[0]['id']}").json()["content"]
+    assert result["tasks"] == design["tasks"]
+    assert [i["severity"] for i in result["review"]["issues"]] == ["major", "major"]
+
+
+@pytest.mark.parametrize(("bad", "reason"), [
+    (dict(BLOCKED, verdict="approve"), "inconsistent_review"),
+    (dict(BLOCKED, citations=[999]), "invalid_output"),
+])
+def test_correct_review_before_spending_revision_budget(api, script_provider, bad, reason):
+    u = api("daniel")
+    req = _new_req(u)
+    script_provider(*map(_resp, [ANALYZE, DESIGN, bad, BLOCKED, DESIGN, REVIEW]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "awaiting_review"
+    steps = u.get(f"/runs/{run['number']}/steps").json()
+    assert [s["attempt_count"] for s in steps] == [1, 2, 3]
+    assert [a["gate"]["reason"] for a in steps[2]["attempts"]] == [reason, "blocked", "passed"]
 
 
 def test_gap_pauses_and_resume_continues(api, script_provider, monkeypatch):
@@ -242,6 +312,115 @@ def test_revision_rounds_exhausted_hands_off(api, script_provider):
     assert steps["review"]["status"] == "failed"
 
 
+def test_resume_preserves_legacy_review_history_but_retry_starts_fresh(api, script_provider):
+    u = api("henry")
+    req = _new_req(u, raw="只改退款函数和单元测试，幂等由上游负责。")
+    script_provider(*map(_resp, [ANALYZE, DESIGN, OUT_OF_SCOPE, DESIGN, INCONSISTENT, INCONSISTENT]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "handed_off"
+    assert not u.get(f"/requirements/{req['number']}/specs").json()
+    path = f"/runs/{run['number']}"
+    # Simulate an existing database with only passed/errors in gate and no structured scope.
+    with new_session() as s:
+        for key in ("analyze", "design", "review"):
+            step = s.scalar(select_step(run["id"], key))
+            for att in s.scalars(select_attempt(step.id)):
+                att.gate = {k: att.gate[k] for k in ("passed", "errors")}
+                if key == "analyze":
+                    att.output = ANALYZE
+        s.commit()
+
+    # Neither of the last two reviews contains the blocker that prompted the revision.
+    p = script_provider(_resp(INCONSISTENT))
+    resumed = u.post(path + "/resume").json()["run"]
+    assert resumed["state"] == "handed_off" and len(p.calls) == 1
+    prompt = p.calls[0][1]["content"]
+    assert req["raw_text"] in prompt and OUT_OF_SCOPE["issues"][0]["description"] in prompt
+    assert INCONSISTENT["summary"] in prompt
+    assert all(i["description"] in prompt for i in INCONSISTENT["issues"])
+    # A manual recheck can find a blocker but cannot buy another design round.
+    p = script_provider(_resp(BLOCKED))
+    resumed = u.post(path + "/resume").json()["run"]
+    assert resumed["state"] == "handed_off" and len(p.calls) == 1
+    # A new blocker does not erase the earlier boundary decision or the explanation of its fix.
+    p = script_provider(_resp(BLOCKED))
+    resumed = u.post(path + "/resume").json()["run"]
+    assert resumed["state"] == "handed_off" and len(p.calls) == 1
+    prompt = p.calls[0][1]["content"]
+    assert OUT_OF_SCOPE["issues"][0]["description"] in prompt
+    assert INCONSISTENT["summary"] in prompt
+    assert BLOCKED["issues"][0]["description"] in prompt
+    assert [s["attempt_count"] for s in u.get(path + "/steps").json()] == [1, 2, 6]
+    assert not u.get(f"/requirements/{req['number']}/specs").json()
+
+    p = script_provider(*map(_resp, [ANALYZE, DESIGN, BLOCKED, DESIGN, REVIEW]))
+    fresh = u.post(path + "/retry").json()["run"]
+    assert fresh["number"] != run["number"] and fresh["state"] == "awaiting_review"
+    assert len(p.calls) == 5
+    assert OUT_OF_SCOPE["issues"][0]["description"] not in p.calls[2][1]["content"]
+    assert u.get(path).json()["state"] == "handed_off"
+
+
+def test_explicit_failure_storage_requirement_still_blocks_on_resume(api, script_provider):
+    u = api("henry")
+    req = _new_req(u, raw="本次必须记录退款失败单和失败码。")
+    blocker = dict(BLOCKED, issues=[dict(BLOCKED["issues"][0], area="数据", description="缺少失败单与失败码",
+                                        suggestion="补充失败记录写入")], summary="需要失败记录")
+    script_provider(*map(_resp, [ANALYZE, DESIGN, blocker, DESIGN, blocker]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "handed_off"
+    p = script_provider(_resp(blocker))
+    resumed = u.post(f"/runs/{run['number']}/resume").json()["run"]
+    assert resumed["state"] == "handed_off" and len(p.calls) == 1
+    assert "缺少失败单与失败码" in p.calls[0][1]["content"]
+    assert not u.get(f"/requirements/{req['number']}/specs").json()
+
+
+def test_resume_after_gap_during_revision_remaps_review_evidence(api, script_provider, monkeypatch):
+    import shipcycle.engine.workflow as wf
+    from shipcycle.knowledge.service import retrieve_evidence as real_retrieve
+
+    u = api("henry")
+    req = _new_req(u)
+    # Ref 2 from analysis and ref 4 from the revised design disappear on later retrievals.
+    chunks = iter([
+        ["analysis", "analysis_lost"], ["analysis", "original"], ["blocker", "analysis"],
+        [], ["design", "blocker", "analysis", "design_lost"], ["new", "blocker", "design", "analysis"],
+    ])
+
+    def retrieve(*args, **kwargs):
+        names = next(chunks)
+        if not names:
+            return [], "资料待更新"
+        template = real_retrieve(*args, **kwargs)[0][0]
+        return [dict(template, chunk_id=name, ref=i, content=name) for i, name in enumerate(names, 1)], None
+
+    monkeypatch.setattr(wf, "retrieve_evidence", retrieve)
+    script_provider(*map(_resp, [dict(ANALYZE, citations=[1, 2]), DESIGN, BLOCKED]))
+    run = u.post(f"/requirements/{req['number']}/spec-workflow").json()["run"]
+    assert run["state"] == "handed_off" and "知识缺口" in run["stop_reason"]
+    p = script_provider(_resp(dict(DESIGN, citations=[1, 4])), _resp(REVIEW))
+    resumed = u.post(f"/runs/{run['number']}/resume").json()["run"]
+    assert resumed["state"] == "awaiting_review" and len(p.calls) == 2, resumed.get("stop_reason")
+
+    def citations(call, step):
+        payload = call[1]["content"].split(f"## {step}步骤输出\n", 1)[1]
+        return json.JSONDecoder().raw_decode(payload)[0]["citations"]
+
+    assert citations(p.calls[0], "分析") == [3]
+    assert citations(p.calls[1], "分析") == [4]
+    assert citations(p.calls[1], "设计") == [3]
+    for call in p.calls:
+        message = call[1]["content"]
+        assert "接口未要求 Idempotency-Key" in message
+        assert "证据：2" in message
+    steps = u.get(f"/runs/{run['number']}/steps").json()
+    assert [s["attempt_count"] for s in steps] == [1, 3, 2]
+    assert steps[0]["attempts"][0]["output"]["citations"] == [1, 2]
+    assert steps[1]["attempts"][-1]["output"]["citations"] == [1, 4]
+    assert steps[2]["attempts"][0]["output"]["issues"][0]["evidence_refs"] == [1]
+
+
 def test_resume_after_gap_skips_passed_steps(api, script_provider, monkeypatch):
     import shipcycle.engine.workflow as wf
     from shipcycle.knowledge.service import retrieve_evidence as real_retrieve
@@ -263,6 +442,7 @@ def test_resume_after_gap_skips_passed_steps(api, script_provider, monkeypatch):
     steps = {s["step_key"]: s for s in u.get(f"/runs/{run['number']}/steps").json()}
     assert steps["analyze"]["status"] == "passed" and steps["analyze"]["attempt_count"] == 1
     assert steps["design"]["status"] == "gap" and steps["design"]["attempt_count"] == 1
+    assert steps["design"]["attempts"][0]["gate"]["reason"] == "knowledge_gap"
     script_provider(_resp(DESIGN), _resp(REVIEW))
     resumed = u.post(f"/runs/{run['number']}/resume").json()["run"]
     assert resumed["state"] == "awaiting_review"
@@ -272,3 +452,5 @@ def test_resume_after_gap_skips_passed_steps(api, script_provider, monkeypatch):
     assert steps["review"]["status"] == "passed"
     cycles = [c["cycle"] for c in u.get(f"/runs/{run['number']}/model-calls").json()]
     assert cycles == [1, 2, 3]
+    assert u.post(f"/runs/{run['number']}/resume").status_code == 409
+    assert len(u.get(f"/requirements/{req['number']}/specs").json()) == 1

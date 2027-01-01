@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from shipcycle.domain.spec import blocking_issues, build_messages, validate_step
 
 ANALYZE = {
@@ -35,7 +37,133 @@ def _gate(step, payload, n=2):
 def test_valid_outputs_pass():
     for step, payload in (("analyze", ANALYZE), ("design", DESIGN), ("review", REVIEW)):
         g = _gate(step, payload)
-        assert g.passed is True and g.errors == [] and g.output
+        assert g.passed is True and g.reason == "passed" and g.errors == [] and g.output
+
+
+@pytest.mark.parametrize(("verdict", "severity", "reason"), [
+    ("approve", "major", "passed"),
+    ("approve", "blocker", "inconsistent_review"),
+    ("changes_requested", "major", "inconsistent_review"),
+    ("changes_requested", "blocker", "blocked"),
+])
+def test_review_decision_matrix_preserves_original_findings(verdict, severity, reason):
+    issue = {"severity": severity, "area": "范围", "description": "新增需求排除的前端任务",
+             "evidence_refs": [1], "suggestion": "移除越界任务"}
+    payload = dict(REVIEW, verdict=verdict, issues=[issue])
+    g = _gate("review", payload)
+    assert g.passed is (reason == "passed")
+    assert g.output == payload
+    assert g.reason == reason
+    if reason == "inconsistent_review":
+        assert "不一致" in g.errors[0]["msg"] and "存在 0 个阻断问题" not in g.errors[0]["msg"]
+
+
+@pytest.mark.parametrize("verdict", ["approve", "changes_requested"])
+@pytest.mark.parametrize("ref", [9, True, "1"])
+def test_invalid_references_take_precedence_over_review_decision(verdict, ref):
+    issue = {"severity": "blocker", "area": "存储", "description": "遗漏明确要求的失败记录写入",
+             "evidence_refs": [ref]}
+    g = _gate("review", dict(REVIEW, verdict=verdict, issues=[issue]))
+    assert not g.passed and g.reason == "invalid_output"
+    assert [e["loc"] for e in g.errors] == [["issues", 0, "evidence_refs", 0]]
+
+
+def test_scope_is_shared_and_legacy_analysis_still_uses_original_request():
+    req = {"title": "金额校验", "raw_text": "本次仅变更函数及其测试", "acceptance_criteria": ["超额拒绝"]}
+    scope = {"in_scope": ["校验与单测"], "excluded": ["前端改造"], "upstream": ["事务与幂等"],
+             "open_questions": ["失败记录由谁写入？"]}
+    current = _gate("analyze", dict(ANALYZE, scope=scope))
+    assert current.passed and current.output["scope"] == scope
+    assert _gate("analyze", ANALYZE).output == ANALYZE
+    for key in ("design", "review"):
+        for analysis in (ANALYZE, current.output):
+            outputs = {"analyze": analysis, "design": DESIGN}
+            system, prompt = build_messages(key, req, outputs, [], None)
+            assert "交付范围" in system["content"]
+            assert req["raw_text"] in prompt["content"] and "超额拒绝" in prompt["content"]
+            if analysis is current.output:
+                assert all(values[0] in prompt["content"] for values in scope.values())
+
+
+def test_explicit_persistence_requirement_can_still_block():
+    req = {"raw_text": "本次必须新增失败记录写入"}
+    outputs = {"analyze": ANALYZE, "design": DESIGN}
+    _, prompt = build_messages("review", req, outputs, [], None)
+    assert req["raw_text"] in prompt["content"]
+    issue = {"severity": "blocker", "area": "存储", "description": "遗漏明确要求的失败记录写入",
+             "evidence_refs": [1], "suggestion": "补充失败记录写入"}
+    g = _gate("review", dict(REVIEW, verdict="changes_requested", issues=[issue]))
+    assert not g.passed and g.reason == "blocked" and blocking_issues(g.output) == [issue]
+
+
+def test_scope_questions_are_visible_at_confirmation_without_changing_legacy_specs():
+    from shipcycle.domain.spec import assemble_spec
+
+    legacy, _ = assemble_spec(ANALYZE, DESIGN, REVIEW, [], [], [])
+    assert "scope" not in legacy and legacy["open_questions"] == []
+    scope = {"in_scope": ["校验"], "open_questions": ["待核对边界", "上游负责人？"]}
+    analyze = dict(ANALYZE, scope=scope, open_questions=["待核对边界"])
+    content, _ = assemble_spec(analyze, DESIGN, REVIEW, [], [], [])
+    assert content["open_questions"] == ["待核对边界", "上游负责人？"]
+    assert analyze["open_questions"] == ["待核对边界"]
+
+
+def test_design_respects_explicit_task_types_including_revision_followups():
+    scope = {"in_scope": ["库存校验与单测"], "task_types": ["后端", "测试"]}
+    analyzed = _gate("analyze", dict(ANALYZE, scope=scope))
+    extra = dict(DESIGN, tasks=[*DESIGN["tasks"], "[文档] 记录待确认假设（清单；预估 1h）"])
+    gate = validate_step("design", json.dumps(extra), 2, scope=analyzed.output["scope"])
+    assert not gate.passed and gate.reason == "invalid_output"
+    assert gate.errors[0]["loc"] == ["tasks", 3] and gate.output["tasks"] == extra["tasks"]
+    assert validate_step("design", json.dumps(DESIGN), 2, scope=scope).passed
+    expanded = dict(scope, task_types=["后端", "测试", "文档"])
+    assert validate_step("design", json.dumps(extra), 2, scope=expanded).passed
+    assert _gate("design", extra).passed  # Legacy analysis has no type restrictions.
+    assert not _gate("analyze", dict(ANALYZE, scope=dict(scope, task_types=["未知"]))).passed
+
+
+def test_design_uses_the_explicit_unchanged_upstream_contract():
+    req = {"raw_text": "只改库存校验。沿用上游 PATCH /v2/items/{id}，契约保持不变。"}
+    scope = {"in_scope": ["库存校验"], "fixed_contract": "PATCH /v2/items/{id}"}
+    analyzed = _gate("analyze", dict(ANALYZE, scope=scope))
+    assert analyzed.output["scope"]["fixed_contract"] == scope["fixed_contract"]
+    wrong = dict(DESIGN, contract=dict(DESIGN["contract"], method="POST", path="/internal/validate"))
+    gate = validate_step("design", json.dumps(wrong), 2, req=req, scope=scope)
+    assert not gate.passed and gate.reason == "invalid_output"
+    assert [e["loc"] for e in gate.errors] == [["contract", "method"], ["contract", "path"]]
+    assert all(scope["fixed_contract"] in e["msg"] for e in gate.errors)
+    assert gate.output["contract"]["path"] == "/internal/validate"
+    correct = dict(wrong, contract=dict(wrong["contract"], method="PATCH", path="/v2/items/{id}"))
+    assert validate_step("design", json.dumps(correct), 2, req=req, scope=scope).passed
+
+
+@pytest.mark.parametrize(("raw_text", "fixed"), [
+    ("沿用 GET /items", None),
+    ("仅修改商品校验", "GET /items"),
+    ("已有 GET /items，另有 POST /items", "GET /items"),
+    ("将 GET /items 改为 POST，路径不变", "GET /items"),
+    ("沿用 HEAD /items", "HEAD /items"),
+    ("沿用 OPTIONS /items", "OPTIONS /items"),
+    ("同时涉及 GET /items 与 GET /orders", "GET /items"),
+    ("沿用 GET /items/list", "GET /items"),
+    ("沿用 GET /items", "DELETE /items"),
+])
+def test_no_contract_constraint_without_unambiguous_source(raw_text, fixed):
+    scope = {"fixed_contract": fixed} if fixed else {}
+    req = {"raw_text": raw_text}
+    design = dict(DESIGN, contract=dict(DESIGN["contract"], method="PUT", path="/v3/items"))
+    assert validate_step("design", json.dumps(design), 2, req=req, scope=scope).passed
+
+
+def test_design_prompt_avoids_domain_examples_and_review_requires_root_citations():
+    design = build_messages("design", {}, {}, [], None)[0]["content"]
+    assert "/api/v1/refunds" not in design and "refund_id" not in design
+    assert "fixed_contract" in design
+    review = build_messages("review", {}, {}, [], None)[0]["content"]
+    assert "顶层 citations" in review
+    missing = dict(REVIEW)
+    del missing["citations"]
+    assert _gate("review", missing).reason == "invalid_output"
 
 
 def test_non_json_and_missing_citations_fail():
