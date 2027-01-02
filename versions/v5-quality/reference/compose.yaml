@@ -1,0 +1,134 @@
+name: shipcycle-v5
+
+# POSTGRES_PASSWORD comes from .env (compose reads it automatically for ${...} interpolation)
+x-backend: &backend
+  build:
+    context: .
+    args:
+      # PyPI index used at build time; set PIP_INDEX_URL in .env to a nearby mirror
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+  env_file: .env
+  # `environment` wins over env_file: the same .env also drives local (SQLite / inline / host paths)
+  # runs, so every container-specific value is pinned here rather than trusted from .env.
+  environment:
+    # RQ appends its working directory after site-packages. Prefer the same
+    # bind-mounted source as Uvicorn, even when the image contains an older wheel.
+    PYTHONPATH: /app
+    DATABASE_URL: ""
+    REDIS_URL: redis://redis:6379/0
+    RUN_MODE: queue
+    WORKSPACES_DIR: /data/workspaces
+    SAMPLE_REPO_DIR: /app/sample-repo
+    DB_HOST: postgres
+    DB_USER: shipcycle
+    DB_NAME: shipcycle
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    KNOWLEDGE_DIR: /app/knowledge
+  volumes:
+    - workspaces:/data/workspaces
+    # Keep the running dev containers aligned with the checked-out reference
+    # code without reinstalling Python dependencies for every source change.
+    - ./shipcycle:/app/shipcycle:ro
+    - ../../../shared/sample-repo:/app/sample-repo:ro
+    - ../../../shared/knowledge:/app/knowledge:ro
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: shipcycle
+      POSTGRES_DB: shipcycle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shipcycle"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && python -m shipcycle.seed && uvicorn shipcycle.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *backend
+    command: rq worker runs --url redis://redis:6379/0
+
+  web:
+    build: ./web
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+  # v4: local Git + CI; the profile keeps these out of the default `docker compose up`
+  gitea:
+    image: gitea/gitea:1.22
+    profiles: ["gitea"]
+    environment:
+      # PR links stored on runs (html_url) are opened from the browser, so ROOT_URL is the host URL;
+      # CI jobs clone via http://gitea:3000 explicitly (deploy/gitea/ci.yml), not via ROOT_URL
+      GITEA__server__ROOT_URL: http://localhost:3000/
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__actions__ENABLED: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - gitea_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      retries: 30
+
+  # job image for `runs-on: ubuntu-latest`; built locally, the service itself exits immediately
+  ci_image:
+    image: shipcycle-ci:latest
+    profiles: ["gitea"]
+    build:
+      context: ./deploy/gitea
+      dockerfile: Dockerfile.ci
+      args:
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    command: ["true"]
+
+  act_runner:
+    image: gitea/act_runner:0.2.11
+    profiles: ["gitea"]
+    depends_on:
+      gitea: { condition: service_healthy }
+      ci_image: { condition: service_completed_successfully }
+    environment:
+      CONFIG_FILE: /config.yaml
+      GITEA_INSTANCE_URL: http://gitea:3000
+      # only read on first start (no /data/.runner yet); deploy/gitea/bootstrap.sh writes it into .env.
+      # `:-` not `:?` — compose interpolates the whole file even when the gitea profile is off.
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_TOKEN:-}
+      GITEA_RUNNER_NAME: shipcycle-runner
+    volumes:
+      - ./deploy/gitea/act_runner.yaml:/config.yaml:ro
+      - act_runner_data:/data
+      # act_runner starts job containers on the host daemon (they are siblings, not children)
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  pgdata:
+  workspaces:
+  gitea_data:
+  act_runner_data:

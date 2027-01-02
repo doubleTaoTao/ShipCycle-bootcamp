@@ -1,0 +1,64 @@
+name: ShipCycle CI
+on: pull_request
+jobs:
+  ci:
+    # act_runner maps this label to the local shipcycle-ci image (deploy/gitea/act_runner.yaml)
+    runs-on: ubuntu-latest
+    env:
+      # job containers join the compose network, so service names resolve
+      REPO_URL: http://gitea:3000/${{ github.repository }}.git
+      HOOK_URL: http://api:8000/api/v1/hooks/ci
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # Plain git instead of actions/checkout: nothing is downloaded from github.com, and we land on
+      # the PR head commit itself. pull_request events otherwise check out a synthetic merge commit,
+      # whose message carries no ShipCycle-Run trailer, so the callback would be skipped silently.
+      # The repository is public inside the local Gitea; a private one needs a token in REPO_URL.
+      - name: checkout
+        run: |
+          git clone --quiet "$REPO_URL" .
+          git checkout --quiet "$HEAD_SHA"
+      - name: compile
+        id: compile
+        run: python -m compileall -q .
+        continue-on-error: true
+      - name: lint
+        id: ruff
+        run: ruff check .
+        continue-on-error: true
+      - name: test
+        id: pytest
+        run: python -m pytest -q
+        continue-on-error: true
+      - name: notify shipcycle
+        env:
+          CI_HOOK_TOKEN: ${{ secrets.CI_HOOK_TOKEN }}
+          OUTCOME_COMPILE: ${{ steps.compile.outcome }}
+          OUTCOME_RUFF: ${{ steps.ruff.outcome }}
+          OUTCOME_PYTEST: ${{ steps.pytest.outcome }}
+        run: |
+          RUN_ID=$(git log -1 --format=%B "$HEAD_SHA" | sed -n 's/^ShipCycle-Run: //p')
+          if [ -z "$RUN_ID" ]; then echo "not a ShipCycle commit, skip callback"; exit 0; fi
+          export RUN_ID
+          python - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+          failed = [name for name in ("compile", "ruff", "pytest")
+                    if os.environ["OUTCOME_" + name.upper()] == "failure"]
+          body = {"run_id": os.environ["RUN_ID"], "head_sha": os.environ["HEAD_SHA"],
+                  "conclusion": "fail" if failed else "pass", "failed_steps": failed}
+          req = urllib.request.Request(
+              os.environ["HOOK_URL"], data=json.dumps(body).encode(), method="POST",
+              headers={"Content-Type": "application/json", "X-Hook-Token": os.environ["CI_HOOK_TOKEN"]})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  print(resp.status, json.loads(resp.read())["result"])
+          except urllib.error.HTTPError as e:
+              print("callback rejected:", e.code, e.read().decode()[:500])
+              sys.exit(1)
+          PY
+      # mark the job red in Gitea when any check failed (the callback above already reported it)
+      - name: verdict
+        if: steps.compile.outcome == 'failure' || steps.ruff.outcome == 'failure' || steps.pytest.outcome == 'failure'
+        run: |
+          echo "checks failed: compile=${{ steps.compile.outcome }} ruff=${{ steps.ruff.outcome }} pytest=${{ steps.pytest.outcome }}"
+          exit 1
