@@ -1,0 +1,33 @@
+.gate-view .pagehead { flex-wrap:wrap; align-items:center }
+.gate-view .pagehead p a { display:inline-flex; align-items:center; gap:4px; color:var(--accent); min-height:28px }
+.gate-view .pagehead p a:hover { text-decoration:underline }
+.gate-view .pagehead .ph { font-size:14px }
+.gate-view .tabs { min-width:0 }
+.gate-view .tab[aria-current] { color:var(--accent); background:var(--surface); box-shadow:var(--shadow-card) }
+.gate-view .verdict .v-acts { align-self:center }
+.gate-view .gv-note { color:var(--fg); overflow-wrap:anywhere; white-space:pre-line }
+.gate-view .panel,.gate-view .panel-body,.gate-view .stack { min-width:0 }
+.gate-view .panel-head { flex-wrap:wrap }
+.gate-view .rules th,.gate-view .rules td { vertical-align:middle }
+.gate-view .rules .mono { color:var(--accent); font-size:12px }
+.gate-view .rules tr[data-skipped=true] .r-name,
+.gate-view .rules tr[data-skipped=true] .mono,
+.gate-view .rules .gv-detail { color:var(--fg-2) }
+.gate-view .matrix { min-width:max-content }
+.gate-view .matrix th:not(:first-child),.gate-view .matrix td { padding:0 4px }
+.gate-view .matrix td { color:var(--fg-4) }
+.gate-view .matrix td.m-state { color:var(--success); padding:0 12px }
+.gate-view .matrix tr.gap .m-state { color:var(--warn) }
+.gate-view .matrix td.on .ph { color:var(--success); font-size:18px }
+.gate-view .gv-inspect { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; width:100%; color:var(--accent); border-radius:6px; font-size:12px }
+.gate-view .gv-inspect:hover { background:var(--accent-soft); text-decoration:underline }
+.gate-view .matrix-note:last-child .ph { color:var(--fg-2) }
+@media (max-width:679px) {
+  .gate-view .pagehead p a { min-height:44px }
+  .gate-view .decision-meta { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .gate-view .rules tr { grid-template-columns:1fr auto; gap:8px }
+  .gate-view .rules td:nth-child(4) { grid-column:2; grid-row:1; text-align:right }
+  .gate-view .rules tr[data-skipped=true] .num { display:none }
+  .gate-view .rules .gv-detail { grid-column:1 / -1; font-size:12px }
+  .gate-view .rules .r-name { flex-wrap:wrap }
+}

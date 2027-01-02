@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShipCycle 技术架构 · v5.0 · 测试与质量保障</title>
+<style>
+:root{
+  --paper:#f7f8f9;--surface:#fff;--ink:#1a1d21;--muted:#5b6370;--line:#e3e6ea;--line-strong:#cdd2d8;
+  --brand:#0e7c74;--brand-ink:#0a655f;--brand-soft:#e6f4f2;--brand-line:#8fcfc8;
+  --zone-hi:#f0f7f6;--zone-mid:#f2f3f5;--zone-low:#fff5ea;--zone-low-line:#d99a55;--warn:#b26b00;
+  --done:#166534;--done-soft:#dcfce7;--done-line:#86efac;
+  --new-fill:rgba(14,124,116,0.18);--new-stroke:#0e7c74;--new-ink:#0a655f;--new-sub:#335c57;
+  --font-ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;--paper:#0f1215;--surface:#161a1e;--ink:#e8eaed;--muted:#a9b0ba;--line:#262c32;--line-strong:#363d45;
+  --brand:#3cc7b8;--brand-ink:#5ed6c9;--brand-soft:#13302d;--brand-line:#2a6b64;
+  --zone-hi:#122523;--zone-mid:#1b1f24;--zone-low:#2a1f13;--zone-low-line:#a8743a;--warn:#f0b44c;
+  --done:#86efac;--done-soft:#052e16;--done-line:#166534;
+  --new-fill:rgba(60,199,184,0.20);--new-stroke:#3cc7b8;--new-ink:#5ed6c9;--new-sub:#b9cfcc;
+}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--font-ui);padding:0 max(16px,env(safe-area-inset-left,0px))}
+.page{max-width:1080px;margin:0 auto;padding:40px 0 72px;display:grid;gap:44px}
+h1{font-size:30px;line-height:1.25;margin:0 0 10px;font-weight:600}
+h2{font-size:20px;margin:0 0 6px;font-weight:600}
+h3{font-size:15.5px;margin:12px 0 4px;font-weight:600}
+p{margin:0 0 8px}ul,ol{margin:0 0 8px;padding-left:22px}
+code,.mono{font-family:var(--font-mono);font-size:12.5px}
+code{background:var(--zone-mid);padding:1px 5px;border-radius:3px}
+.lede{color:var(--muted)}
+.eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:11px;padding:2px 8px;background:var(--done-soft);color:var(--done);border:1px solid var(--done-line);border-radius:4px;margin-left:10px;vertical-align:middle}
+section{display:grid;gap:12px}
+.theme{position:fixed;top:14px;right:16px;font:12px var(--font-ui);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;z-index:100}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--zone-mid);font-weight:600}
+.table-wrap{overflow-x:auto}
+.tag{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--brand);color:var(--brand-ink);background:var(--brand-soft);border-radius:3px}
+.tag--done{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--done-line);color:var(--done);background:var(--done-soft);border-radius:3px}
+.note{border-left:3px solid var(--brand);background:var(--brand-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:14px}
+figure{margin:0;display:grid;gap:10px}
+.canvas{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.canvas svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:12px;border:1px solid var(--line-strong);background:var(--surface);border-radius:2px}
+.sw--new{border-color:var(--new-stroke);background:var(--new-fill)}
+.sw--hi{background:var(--zone-hi)}.sw--low{background:var(--zone-low);border-color:var(--zone-low-line)}
+.zone-hi{fill:var(--zone-hi);stroke:var(--brand-line);stroke-dasharray:4 4}
+.zone-mid{fill:var(--zone-mid);stroke:var(--line-strong);stroke-dasharray:4 4}
+.zone-low{fill:var(--zone-low);stroke:var(--zone-low-line);stroke-dasharray:4 4}
+.box{fill:var(--surface);stroke:var(--line-strong)}
+.box-new{fill:var(--new-fill);stroke:var(--new-stroke);stroke-width:1.6}
+.t-zone{font:600 12.5px var(--font-ui);fill:var(--muted)}
+.t-b{font:600 13.5px var(--font-ui);fill:var(--ink)}
+.t-s{font:12px var(--font-ui);fill:var(--muted)}
+.t-m{font:11.5px var(--font-mono);fill:var(--muted)}
+.t-brand{fill:var(--brand-ink)}.t-warn{fill:var(--warn)}
+.on-new{fill:var(--new-ink)}.t-s.on-new,.t-m.on-new{fill:var(--new-sub)}
+.ln{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.ln-brand{stroke:var(--brand);stroke-width:1.6;fill:none}
+.ln-warm{stroke:var(--zone-low-line);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+.ln-ret{stroke:var(--line-strong);stroke-width:1.2;fill:none;stroke-dasharray:4 4}
+.ah{fill:var(--line-strong)}.ah-brand{fill:var(--brand)}.ah-warm{fill:var(--zone-low-line)}
+.life{stroke:var(--line);stroke-dasharray:3 5}
+.act{fill:var(--brand-soft);stroke:var(--brand)}
+.act-n{fill:var(--zone-mid);stroke:var(--line-strong)}
+.frag{fill:none;stroke:var(--line-strong)}
+.frag-tab{fill:var(--zone-mid);stroke:var(--line-strong)}
+.t-frag{font:600 11px var(--font-mono);fill:var(--muted)}
+.t-guard{font:11.5px var(--font-mono);fill:var(--muted)}
+.num-c{fill:var(--brand)}
+.num-t{font:600 10.5px var(--font-ui);fill:var(--surface)}
+.note-svg{fill:var(--zone-low);stroke:var(--zone-low-line)}
+.halo{paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+/* side nav */
+.sidenav{position:fixed;right:12px;top:80px;width:150px;font-size:12px;display:grid;gap:4px;z-index:90}
+.sidenav a{color:var(--muted);text-decoration:none;padding:3px 8px;border-radius:4px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidenav a:hover{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft)}
+.page,section,figure{grid-template-columns:minmax(0,1fr)}
+.prose,.table-wrap,.canvas{min-width:0}
+.table-wrap table{min-width:660px}
+code{overflow-wrap:anywhere}
+@media(max-width:1420px){.sidenav{display:none}}
+@media(max-width:480px){h1{font-size:clamp(20px,6.1vw,27px)}}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="themeBtn">切换明暗</button>
+<nav class="sidenav" aria-label="页内导航">
+  <a href="#s1">1 目标与术语</a>
+  <a href="#s2">2 分层架构</a>
+  <a href="#s3">3 新增模块·功能·组件</a>
+  <a href="#s4">4 关键设计</a>
+  <a href="#s5">5 关键时序</a>
+  <a href="#s6">6 接口一览</a>
+  <a href="#s7">7 部署与配置</a>
+  <a href="#s8">8 测试与交付</a>
+</nav>
+<main class="page">
+
+<!-- intro -->
+<header class="prose">
+
+<header class="prose">
+<p class="eyebrow">ShipCycle · v5.0 · 测试与质量保障</p>
+<h1>ShipCycle 技术架构 · v5.0</h1>
+<p class="lede">v5.0 在已确认的规格包上增加测试草案工作流、用例集版本管理和质量门禁。Harness 根据验收标准和知识库证据生成用例，项目成员确认后，系统逐条检查覆盖情况，再由人批准或打回。浅绿色半透明块表示 v5.0 新增或扩展的部分。</p>
+<p><span class="badge">v5.0 · 测试与质量保障</span></p>
+</header>
+
+<section class="prose" id="s1">
+<h2>1 目标与术语</h2>
+<h3>1.1 v5 要解决的问题</h3>
+<p>商户结算周期的规格包增加了一条要求，商户不存在时应返回 404。原有测试即使全部通过，评审人仍然需要知道，谁为这条要求设计了什么用例，依据来自哪里，规格变更后是否需要重新确认。</p>
+<h3>1.2 设计目标</h3>
+<ul>
+<li>从已确认规格生成可编辑的测试草案，每条用例能追溯到验收标准和证据。</li>
+<li>确认时锁定用例集。规格换版后可用原确认集重检，直接列出缺少用例的验收标准。</li>
+<li>分别记录规则判定和人工决策，保留每轮判定时的规格、用例、证据与处理人。</li>
+</ul>
+<h3>1.3 新增术语</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">术语</th><th scope="col">含义</th></tr></thead>
+<tbody><tr><td>AC（Acceptance Criterion）</td><td>验收标准，来自当前已确认规格包的 <code>content.acceptance_criteria</code>。AC1、AC2 是规格内的展示编号。</td></tr>
+<tr><td>TC（Test Case）</td><td>测试用例，描述前置条件、触发动作及预期结果。一条 TC 关联一条 AC，同一 AC 可有多条 TC。</td></tr>
+<tr><td>TestCaseSet</td><td>同一需求、同一规格版本下的用例集合，状态为草案 <code>draft</code> 或已确认 <code>confirmed</code>。</td></tr>
+<tr><td>test_draft</td><td>生成测试草案的运行类型。沿用 Run、WorkflowStep 与 WorkflowStepAttempt 记录步骤和每次尝试。</td></tr>
+<tr><td>质量门禁</td><td>按规则检查已确认用例集对当前规格的覆盖情况。每次判定保留一条独立记录。</td></tr>
+<tr><td>门禁编号（示例）</td><td><code>PAY-12-G1</code> 表示支付项目（PAY）第 12 号需求“商户结算周期配置”的第一轮门禁判定。G 是 Gate（门禁）的缩写，G2 表示第二轮判定。</td></tr></tbody></table></div>
+<h3>1.4 质量门禁术语与实现范围</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">规则</th><th scope="col">检查什么</th><th scope="col">v5.0 实现范围</th></tr></thead>
+<tbody>
+<tr><td>R1 · 测试失败数</td><td>读取实际测试执行报告，统计运行失败的测试用例数。</td><td>本期不实现。未接入执行报告，显示 <code>skipped</code>。</td></tr>
+<tr><td>R2 · 高风险告警数</td><td>读取静态安全分析报告，统计高风险告警数。Bandit 是可生成此类报告的 Python 安全扫描工具。</td><td>本期不实现。未接入 Bandit 或其他安全扫描报告，显示 <code>skipped</code>。</td></tr>
+<tr><td>R3 · 验收标准覆盖检查</td><td>逐条检查当前规格中的 AC 是否至少关联一条已确认的 TC，统计未覆盖的 AC 数。</td><td><b>本期实现</b>。全部覆盖才进入人工审批，缺少一条即阻断。</td></tr>
+</tbody></table></div>
+<p>v5.0 只有 R3 参与门禁判定。R1、R2 跳过时没有实测值，不能计为通过。R3 通过表示每条验收标准都有对应的测试用例，测试执行结果仍未知。</p>
+<p>现有代码任务和 CI 使用 <code>ruff check .</code> 检查代码规范与常见错误。Ruff 的通过或失败状态无法提供 R2 所需的高风险告警数量。</p>
+</section>
+<section id="s2">
+<div class="prose"><h2>2 分层架构（v5.0 增量）</h2>
+<p>工作台增加测试用例与质量门禁入口。API 控制面负责确认、重检和审批。Worker 负责需要调用模型的草案生成。PostgreSQL 保存用例集、引用和每轮门禁快照。</p>
+<h3>2.1 分层架构图</h3></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 420" role="img" aria-label="v5 分层架构">
+<defs>
+<marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-hi" x="20" y="20" width="700" height="386" rx="4"/>
+<text class="t-zone" x="36" y="40">平台 · 可信区</text>
+<rect class="box-new" x="40" y="52" width="660" height="46" rx="2"/>
+<text class="t-b" x="370" y="71" text-anchor="middle">前端工作台 · React + TS</text>
+<text class="t-s" x="370" y="89" text-anchor="middle">需求详情 · 运行详情 · 测试用例列表与编辑 · 质量门禁列表与审批 · 历史快照</text>
+<rect class="box-new" x="40" y="130" width="290" height="110" rx="2"/>
+<text class="t-b on-new" x="185" y="154" text-anchor="middle">API 控制面 · FastAPI</text>
+<text class="t-s on-new" x="185" y="175" text-anchor="middle">需求 · 运行 · 规格包 · 知识 · 看板</text>
+<text class="t-s on-new" x="185" y="193" text-anchor="middle">创建测试运行 · 草案查询与编辑</text>
+<text class="t-s on-new" x="185" y="211" text-anchor="middle">确认用例集 · R3 判定与重检</text>
+<text class="t-s on-new" x="185" y="229" text-anchor="middle">门禁批准 / 打回 · 权限校验</text>
+<rect class="box" x="350" y="130" width="100" height="110" rx="2"/>
+<text class="t-b" x="400" y="180" text-anchor="middle">Redis</text>
+<text class="t-s" x="400" y="200" text-anchor="middle">RQ 队列</text>
+<rect class="box-new" x="470" y="130" width="230" height="110" rx="2"/>
+<text class="t-b on-new" x="585" y="154" text-anchor="middle">执行层 · RQ Worker</text>
+<text class="t-s on-new" x="585" y="175" text-anchor="middle">Harness · 知识检索 · 顺序工作流</text>
+<text class="t-s on-new" x="585" y="193" text-anchor="middle">test_draft · 分析 / 设计 / 评审</text>
+<text class="t-s on-new" x="585" y="211" text-anchor="middle">TestCaseSet · 结构与证据校验</text>
+<text class="t-s on-new" x="585" y="229" text-anchor="middle">限次重试 · 转人工</text>
+<rect class="box-new" x="40" y="274" width="660" height="106" rx="2"/>
+<text class="t-b" x="370" y="302" text-anchor="middle">PostgreSQL 16 · pgvector</text>
+<text class="t-s" x="370" y="326" text-anchor="middle">规格包 · 知识片段 · Run / WorkflowStep / WorkflowStepAttempt · 事件</text>
+<text class="t-s on-new" x="370" y="350" text-anchor="middle">v5 新增 test_case_sets（用例集与证据）· quality_gates（判定快照与人工决策）</text>
+<path class="ln" d="M185 98 V126" marker-end="url(#ah1)"/>
+<path class="ln" d="M330 185 H346" marker-end="url(#ah1)"/>
+<path class="ln" d="M450 185 H466" marker-end="url(#ah1)"/>
+<path class="ln" d="M185 240 V270" marker-end="url(#ah1)"/>
+<path class="ln" d="M585 240 V270" marker-end="url(#ah1)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="140" rx="4"/>
+<text class="t-zone" x="756" y="40">外部 · 模型服务</text>
+<rect class="box" x="760" y="50" width="200" height="44" rx="2"/>
+<text class="t-b" x="860" y="68" text-anchor="middle">DeepSeek API</text>
+<text class="t-s" x="860" y="85" text-anchor="middle">对话模型 · OpenAI 兼容</text>
+<rect class="box" x="760" y="102" width="200" height="44" rx="2"/>
+<text class="t-b" x="860" y="120" text-anchor="middle">Embedding 服务</text>
+<text class="t-s" x="860" y="137" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<rect class="zone-mid" x="740" y="176" width="240" height="124" rx="4"/>
+<text class="t-zone" x="756" y="196">外部 · 代码交付链路</text>
+<rect class="box" x="760" y="206" width="200" height="40" rx="2"/>
+<text class="t-b" x="860" y="222" text-anchor="middle">Gitea · gitea:3000</text>
+<text class="t-s" x="860" y="239" text-anchor="middle">REST API · 分支 / 提交 / PR</text>
+<rect class="box" x="760" y="252" width="200" height="40" rx="2"/>
+<text class="t-b" x="860" y="268" text-anchor="middle">act_runner · Gitea Actions</text>
+<text class="t-m" x="860" y="285" text-anchor="middle">回调 → /api/v1/hooks/ci</text>
+<rect class="zone-low" x="740" y="316" width="240" height="90" rx="4"/>
+<text class="t-zone t-warn" x="756" y="336">隔离工作区 · 不可信</text>
+<rect class="box" x="760" y="346" width="200" height="52" rx="2"/>
+<text class="t-b" x="860" y="366" text-anchor="middle">run-xxxx/</text>
+<text class="t-s" x="860" y="386" text-anchor="middle">仓库副本 · CLI 子进程</text>
+<path class="ln-brand" d="M680 130 V114 H728 V72 H756" marker-end="url(#ahb1)"/>
+<path class="ln-brand" d="M700 138 H756" marker-end="url(#ahb1)"/>
+<path class="ln-brand" d="M700 226 H756" marker-end="url(#ahb1)"/>
+<path class="ln-warm" d="M690 240 V257 H730 V372 H756" marker-end="url(#ahw1)"/>
+</svg></div>
+<div class="legend"><span><i class="sw sw--new"></i>v5 新增或扩展</span><span><i class="sw sw--hi"></i>可信区</span><span><i class="sw sw--low"></i>不可信区</span><span>青色为模型与 Git 调用，橙色虚线为代码任务在工作区内执行</span></div>
+<figcaption>图 1 v5 分层架构。生成任务经 Redis 投递给 Worker，Worker 按项目权限检索证据并调用模型。确认和重检由 API 在数据库事务内调用 R3。右侧的 Git 服务、CI 与隔离工作区继续供代码任务使用，测试草案不经过这条路径。</figcaption></figure>
+</section>
+
+<section class="prose" id="s3">
+<h2>3 v5.0 新增模块、功能与组件</h2>
+<h3>3.1 新增模块</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">模块</th><th scope="col">负责层</th><th scope="col">职责</th></tr></thead>
+<tbody><tr><td>测试草案工作流</td><td>引擎 / Worker</td><td>在运行分发器中增加 <code>test_draft</code>。复用证据检索、步骤尝试和预算，单独组装 TestCaseSet，避免写入规格包表。</td></tr>
+<tr><td>用例集</td><td>领域 / 数据</td><td>定义结构、字段校验、引用校验与版本锁定。确认只写入数据库，工作区内不会生成 pytest 文件。</td></tr>
+<tr><td>覆盖判定</td><td>领域</td><td>纯函数接收规格、已确认用例及规则版本，返回逐项映射、缺失 AC 和判定依据。</td></tr>
+<tr><td>质量审批</td><td>API / 数据</td><td>校验项目角色、当前版本和待审状态。批准结束本轮，打回时派生新草案。</td></tr></tbody></table></div>
+<h3>3.2 新增功能</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">工作台入口</th><th scope="col">功能</th><th scope="col">数据来源</th></tr></thead>
+<tbody><tr><td>需求详情 / 运行详情</td><td>从当前已确认规格发起生成，查看步骤、重试错误、引用和人工接管原因。</td><td>规格包、Run 和步骤尝试</td></tr>
+<tr><td><code>/tests</code>、<code>/tests/:num</code></td><td>按项目查看测试设计进度。详情页增删改用例、核对四类场景、查看证据并确认写入。</td><td>用例集、规格与证据快照</td></tr>
+<tr><td><code>/gates</code>、<code>/gates/:id</code></td><td>按需求、轮次、判定和审批状态筛选。详情页检查缺口、查看历史、批准或填写打回原因。</td><td>门禁快照与人工决策</td></tr></tbody></table></div>
+<h3>3.3 新增组件</h3>
+<p>沿用 React + TypeScript 工作台的项目切换、侧栏、抽屉和确认弹窗。测试用例表单在草案状态可编辑，覆盖矩阵按 AC 展开关联 TC，证据面板按查看者权限显示引用。门禁详情以当时的只读快照绘制同一张矩阵。</p>
+<p>需求看板继续按澄清、规格和代码任务推导主阶段。测试运行单独显示质量状态，避免把生成草案误显示为代码修复。用例审批不改变代码运行、PR、CI 或需求完成状态。</p>
+</section>
+
+<section id="s4">
+<div class="prose"><h2>4 关键设计</h2>
+<h3>4.1 测试草案工作流</h3>
+<p>需求页发起生成时，服务端锁定当前已确认规格的 ID、版本、内容哈希和 AC 原文。读取项目内、发起人有权查看的知识片段，保留来源、版本、定位和可见级别。代码或历史缺陷只能引用实际检索到的资料。</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">工作流步骤</th><th scope="col">输入与输出</th><th scope="col">失败处理</th></tr></thead>
+<tbody><tr><td>分析</td><td>提取 AC、约束和证据，整理可验证的场景。保留全部 AC，禁止模型增删验收范围。</td><td>无确认规格或空 AC 时拒绝启动。知识检索存在必要证据缺口时记录 gap，转人工补充。</td></tr>
+<tr><td>设计</td><td>按结构化契约生成用例集，记录引用、场景和测试类型。</td><td>Pydantic 返回字段路径、原因和修正要求，例如 <code>cases[2].refs</code> 引用不存在。</td></tr>
+<tr><td>评审</td><td>逐项复核用例及证据，后端执行确定性校验。通过后生成可编辑草案，运行进入 <code>awaiting_review</code>。</td><td>错误定向回到设计步骤。沿用尝试与修订预算，耗尽进入 <code>handed_off</code>，保留最后一次输出及原因。</td></tr></tbody></table></div>
+</div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 298" role="img" aria-label="测试草案工作流与转人工">
+<defs>
+<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-hi" x="20" y="18" width="960" height="158" rx="3"/><text class="t-zone" x="36" y="39" text-anchor="start">Worker · test_draft</text>
+<rect class="box-new" x="40" y="56" width="180" height="58" rx="3"/><text class="t-b on-new" x="130" y="80" text-anchor="middle">分析</text><text class="t-s on-new" x="130" y="99" text-anchor="middle">已确认 AC · 项目证据</text>
+<rect class="box-new" x="285" y="56" width="180" height="58" rx="3"/><text class="t-b on-new" x="375" y="80" text-anchor="middle">设计</text><text class="t-s on-new" x="375" y="99" text-anchor="middle">生成 TestCaseSet</text>
+<rect class="box-new" x="530" y="56" width="180" height="58" rx="3"/><text class="t-b on-new" x="620" y="80" text-anchor="middle">评审</text><text class="t-s on-new" x="620" y="99" text-anchor="middle">逐项核对 · 程序校验</text>
+<rect class="box" x="775" y="56" width="185" height="58" rx="3"/><text class="t-b" x="867.5" y="80" text-anchor="middle">写入草案</text><text class="t-s" x="867.5" y="99" text-anchor="middle">awaiting_review</text>
+<path class="ln-brand" d="M220 85H281" marker-end="url(#ahb2)"/>
+<path class="ln-brand" d="M465 85H526" marker-end="url(#ahb2)"/>
+<path class="ln-brand" d="M710 85H771" marker-end="url(#ahb2)"/>
+<path class="ln-warm" d="M620 114V151H375V118" marker-end="url(#ahw2)"/>
+<text class="t-s t-warn" x="498" y="142" text-anchor="middle">携字段错误限次修订</text>
+<rect class="note-svg" x="40" y="215" width="670" height="58" rx="3"/><text class="t-b" x="375" y="239" text-anchor="middle">转人工 · handed_off</text><text class="t-s" x="375" y="258" text-anchor="middle">保留输入、证据、失败字段与尝试记录，补充资料后可续跑</text>
+<path class="ln-warm" d="M130 114V211" marker-end="url(#ahw2)"/>
+<text class="t-s t-warn" x="145" y="198" text-anchor="start">必要证据缺失</text>
+<path class="ln-warm" d="M674 114V211" marker-end="url(#ahw2)"/>
+<text class="t-s t-warn" x="661" y="198" text-anchor="end">重试预算耗尽</text>
+<rect class="box-new" x="775" y="215" width="185" height="58" rx="3"/><text class="t-b on-new" x="867.5" y="239" text-anchor="middle">人工确认</text><text class="t-s on-new" x="867.5" y="258" text-anchor="middle">锁定用例集 · succeeded</text>
+<path class="ln-brand" d="M867 114V211" marker-end="url(#ahb2)"/>
+<text class="t-s t-brand" x="880" y="198" text-anchor="start">复验通过</text>
+</svg></div>
+<figcaption>图 2 测试草案工作流。模型负责分析与设计，评审阶段由程序校验结构、引用和覆盖。用例确认后，生成运行结束，门禁单独记录判定。</figcaption></figure>
+<div class="prose"><h3>4.2 用例结构与校验</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">字段</th><th scope="col">约束</th><th scope="col">示例（PAY-12）</th></tr></thead>
+<tbody><tr><td><code>id</code>、<code>title</code></td><td>集合内编号唯一，同一 AC 下标题去重。</td><td>TC-05 · 商户不存在</td></tr>
+<tr><td><code>ac</code>、<code>cat</code></td><td>指向本版 AC。场景为正常、边界、异常或状态转换。</td><td>AC5 · 异常</td></tr>
+<tr><td><code>source</code>、<code>kind</code></td><td>来源为规格、代码或历史缺陷。类型为单元、接口或回归。</td><td>spec · api</td></tr>
+<tr><td><code>given</code>、<code>when</code>、<code>then</code></td><td>三项均为非空文本。</td><td>商户号不存在，修改结算周期，返回 404 与 MERCHANT_NOT_FOUND。</td></tr>
+<tr><td><code>refs</code></td><td>至少引用一条本次证据包内的有效证据。</td><td>[1, 3] 对应规格包与结算配置校验证据。</td></tr></tbody></table></div>
+<p>草案可带错误保存。确认前由服务端复验字段、引用、重复项、全部 AC 覆盖和整套用例的四类场景。四类约束只施加在用例集上，规格包仍按原有规则校验。重试按证据身份重新映射引用，防止编号错位。</p>
+<h3>4.3 质量门禁与人工审批</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">R3 检查结果</th><th scope="col">规则判定</th><th scope="col">门禁状态与操作</th></tr></thead>
+<tbody><tr><td>未覆盖的 AC 数为 0</td><td><code>pass</code></td><td>进入 <code>awaiting_review</code>，允许批准或填写原因打回。</td></tr>
+<tr><td>至少一条 AC 未覆盖</td><td><code>block</code></td><td>进入 <code>blocked</code>，列出缺失项。补齐用例并重新确认后再判定。</td></tr></tbody></table></div>
+<p>确认用例集后自动执行一次 R3。只有当前规格与有效确认集对应的最新待审记录可以批准或打回。打回保留本轮规则判定，记录操作人、时间和原因。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 342" role="img" aria-label="确认、重检与门禁审批">
+<defs>
+<marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-mid" x="20" y="15" width="960" height="312" rx="3"/><text class="t-zone" x="36" y="36" text-anchor="start">测试用例集与质量门禁 · 同一需求内按轮次保留历史</text>
+<rect class="box" x="42" y="65" width="161" height="58" rx="3"/><text class="t-b" x="122.5" y="89" text-anchor="middle">可编辑草案</text><text class="t-s" x="122.5" y="108" text-anchor="middle">draft</text>
+<rect class="box-new" x="256" y="65" width="169" height="58" rx="3"/><text class="t-b on-new" x="340.5" y="89" text-anchor="middle">已确认用例集</text><text class="t-s on-new" x="340.5" y="108" text-anchor="middle">confirmed</text>
+<rect class="box-new" x="497" y="65" width="174" height="58" rx="3"/><text class="t-b on-new" x="584" y="89" text-anchor="middle">R3 覆盖判定</text><text class="t-s on-new" x="584" y="108" text-anchor="middle">当前 AC − 覆盖项</text>
+<rect class="box-new" x="746" y="65" width="210" height="58" rx="3"/><text class="t-b on-new" x="851" y="89" text-anchor="middle">待批准</text><text class="t-s on-new" x="851" y="108" text-anchor="middle">awaiting_review</text>
+<path class="ln-brand" d="M203 94H252" marker-end="url(#ahb3)"/>
+<text class="t-s" x="229" y="84" text-anchor="middle">确认</text>
+<path class="ln-brand" d="M425 94H493" marker-end="url(#ahb3)"/>
+<text class="t-s" x="461" y="84" text-anchor="middle">自动判定</text>
+<path class="ln-brand" d="M671 94H742" marker-end="url(#ahb3)"/>
+<text class="t-s" x="707" y="84" text-anchor="middle">无缺口</text>
+<rect class="box" x="256" y="179" width="169" height="58" rx="3"/><text class="t-b" x="340.5" y="203" text-anchor="middle">当前规格包</text><text class="t-s" x="340.5" y="222" text-anchor="middle">新版本生效后可重检</text>
+<path class="ln" d="M425 208H455V109H493" marker-end="url(#ah3)"/>
+<rect class="note-svg" x="497" y="179" width="174" height="58" rx="3"/><text class="t-b" x="584" y="203" text-anchor="middle">阻断 · blocked</text><text class="t-s" x="584" y="222" text-anchor="middle">记录缺失的 AC</text>
+<path class="ln-warm" d="M584 123V175" marker-end="url(#ahw3)"/>
+<text class="t-s t-warn" x="598" y="156" text-anchor="start">有缺口</text>
+<rect class="box-new" x="746" y="179" width="210" height="58" rx="3"/><text class="t-b on-new" x="851" y="203" text-anchor="middle">已批准 · approved</text><text class="t-s on-new" x="851" y="222" text-anchor="middle">保留确认集和本轮结论</text>
+<path class="ln-brand" d="M851 123V175" marker-end="url(#ahb3)"/>
+<text class="t-s t-brand" x="864" y="156" text-anchor="start">批准</text>
+<path class="ln-warm" d="M584 237V266H142V127" marker-end="url(#ahw3)"/>
+<text class="t-s t-warn" x="345" y="259" text-anchor="middle">按当前规格补齐用例</text>
+<path class="ln-warm" d="M746 111H716V301H90V127" marker-end="url(#ahw3)"/>
+<text class="t-s t-warn" x="409" y="294" text-anchor="middle">打回 · rejected　填写原因，复制为新草案</text>
+</svg></div>
+<figcaption>图 3 门禁状态转移。阻断时只能补用例。规则通过后可批准或打回，打回生成新草案，原判定和已确认用例保持只读。</figcaption></figure>
+<div class="prose"><h3>4.4 规格变更与覆盖矩阵</h3>
+<p>确认时检查编写用例所依据的规格。规格更新后，对原确认集执行重检，按新版本的完整 AC 清单逐项查找用例。新版本生效时原审批仅供追溯。</p>
+<ol><li>同一规格内用规格 ID 与条目位置定位，AC1、AC2 仅为展示编号。空标准集或没有已确认用例集时拒绝判定，避免出现 0/0 通过。</li>
+<li>跨版本保留原文，只统一换行并去掉首尾空白。仅当完整文本在两个版本中各出现一次且完全相同，才沿用原关联。顺序变化可匹配，新增、改写或重复歧义均记为缺口。已删除的条目不进入新分母。</li>
+<li>以当前 AC 为全集，逐项查找匹配的已确认 TC。<strong>缺口数 = 当前 AC 总数 − 至少关联一条已确认 TC 的 AC 数。</strong> 同一条 AC 关联十条用例也只计一次。草案、模型自评、代码行覆盖率不计入。</li></ol></div>
+<div class="prose"><h3>示例 · 商户结算周期配置（PAY-12）</h3>
+<p>规格 v2 增加了第 5 条验收标准（AC5），要求商户不存在时返回 404。第一轮（G1）用旧用例集重检，5 条标准中只有 4 条关联了已确认用例，记为 4/5。补充并确认用例 TC-05 后，第二轮（G2）覆盖 5/5，进入待批准状态。这里的分数表示验收标准覆盖情况，不能据此推断测试通过率。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 265" role="img" aria-label="示例：PAY-12 的跨版本覆盖判定">
+<defs>
+<marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="zone-mid" x="20" y="18" width="960" height="104" rx="3"/><text class="t-zone" x="36" y="39" text-anchor="start">PAY-12-G1 · 规格升级后重检</text>
+<rect class="zone-hi" x="20" y="140" width="960" height="106" rx="3"/><text class="t-zone" x="36" y="161" text-anchor="start">PAY-12-G2 · 补齐并重新确认</text>
+<rect class="box" x="40" y="51" width="232" height="58" rx="3"/><text class="t-b" x="156" y="75" text-anchor="middle">检查规格 v2</text><text class="t-s" x="156" y="94" text-anchor="middle">AC1 至 AC5 · 商户结算周期</text>
+<rect class="box-new" x="324" y="51" width="315" height="58" rx="3"/><text class="t-b on-new" x="481.5" y="75" text-anchor="middle">旧确认集 · 依据 v1</text><text class="t-s on-new" x="481.5" y="94" text-anchor="middle">AC1 至 AC4 有用例，AC5 无关联</text>
+<rect class="note-svg" x="695" y="51" width="265" height="58" rx="3"/><text class="t-b" x="827.5" y="75" text-anchor="middle">4 / 5 · 阻断</text><text class="t-s" x="827.5" y="94" text-anchor="middle">R3 缺口为 1，缺少 AC5</text>
+<path class="ln-brand" d="M272 80H320" marker-end="url(#ahb4)"/>
+<path class="ln-warm" d="M639 80H691" marker-end="url(#ahw4)"/>
+<rect class="box" x="40" y="173" width="232" height="58" rx="3"/><text class="t-b" x="156" y="197" text-anchor="middle">检查规格 v2</text><text class="t-s" x="156" y="216" text-anchor="middle">AC1 至 AC5 · 商户结算周期</text>
+<rect class="box-new" x="324" y="173" width="315" height="58" rx="3"/><text class="t-b on-new" x="481.5" y="197" text-anchor="middle">新确认集 · 依据 v2</text><text class="t-s on-new" x="481.5" y="216" text-anchor="middle">新增 TC-05 验证商户不存在时返回 404</text>
+<rect class="box-new" x="695" y="173" width="265" height="58" rx="3"/><text class="t-b on-new" x="827.5" y="197" text-anchor="middle">5 / 5 · 等待批准</text><text class="t-s on-new" x="827.5" y="216" text-anchor="middle">R3 缺口为 0</text>
+<path class="ln-brand" d="M272 202H320" marker-end="url(#ahb4)"/>
+<path class="ln-brand" d="M639 202H691" marker-end="url(#ahb4)"/>
+</svg></div>
+<figcaption>图 4 门禁判定示例。两轮均检查规格 v2，第二轮补齐覆盖后，第一轮的阻断记录仍可追溯。</figcaption></figure>
+<div class="prose"><h3>4.5 新增数据模型</h3>
+<p>建议新增两张业务表。用例按集合编辑、确认和读取，整套用例及证据以结构化 JSON 保存。覆盖矩阵由关联关系派生，历史页从冻结的判定输入重放。</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">存储对象</th><th scope="col">主要字段与约束</th><th scope="col">用途</th></tr></thead>
+<tbody><tr><td><code>test_case_sets</code></td><td>id、project_id、requirement_id、version、revision、spec_id、spec_hash、run_id、parent_id、status、cases、evidence、confirmed_by/at。需求内版本唯一。</td><td>草案按 revision 乐观锁保存。确认后内容与来源锁定，派生草案用 parent_id 追溯。</td></tr>
+<tr><td><code>quality_gates</code></td><td>id、project_id、requirement_id、cycle、set_id、checked_spec_id、rules_version、snapshot、verdict、gaps、state、decided_by/at、note。需求内轮次唯一。</td><td>snapshot 冻结原规格与检查规格版本、AC、TC、证据及规则明细。判定只写一次，人工处置单独更新。</td></tr>
+<tr><td>沿用运行与事件表</td><td>Run、WorkflowStep、WorkflowStepAttempt、事件的 trace_id 与操作者。</td><td>串起生成、确认、重检和处置。人工派生的草案可无新 Run。</td></tr></tbody></table></div>
+<p><b>并发控制</b>　同一需求的规格确认、用例确认、重检和审批共用串行化边界，事务内重读有效版本。按 <code>set_id + checked_spec_id + rules_version</code> 唯一约束去重。重复提交同一确认请求返回已有结果，冲突操作返回 409。审批用状态条件更新，避免两个人同时作出决定。</p>
+<p><b>历史与当前</b>　同一需求只保留一个当前可编辑草案。新规格生效后旧草案只读，可复制到新版本并重新校验。旧确认集仍可用于重检。打回后必须确认新集合才可生成下一轮，不能重放已打回的判定获取批准。</p>
+<h3>4.6 权限矩阵</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">操作</th><th scope="col">viewer</th><th scope="col">developer</th><th scope="col">maintainer</th><th scope="col">owner</th></tr></thead>
+<tbody><tr><td>查看测试、覆盖矩阵和门禁历史</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>生成、编辑、派生草案与发起重检</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>确认并锁定用例集</td><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+<tr><td>批准或打回待审门禁</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr></tbody></table></div>
+<p>权限按项目成员角色校验。非成员不可访问。证据引用、运行尝试和历史快照采用相同的可见性规则，受限资料只返回脱敏标记，原始模型输出不得绕过访问控制。</p></div>
+</section>
+<section id="s5">
+<div class="prose"><h2>5 关键时序</h2>
+<h3>5.1 从需求生成测试草案</h3>
+<p>发起时绑定已确认规格。Worker 推进三步工作流，运行页从步骤尝试记录读取进度。生成期间若规格已换版，旧草案只供参考，不能直接确认。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 552" role="img" aria-label="测试草案生成时序">
+<defs>
+<marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="17" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="75" y="43" text-anchor="middle">研发人员</text>
+<path class="life" d="M75 56V535"/>
+<rect class="box-new" x="187" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="245" y="43" text-anchor="middle">API</text>
+<path class="life" d="M245 56V535"/>
+<rect class="box-new" x="357" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="415" y="43" text-anchor="middle">Worker</text>
+<path class="life" d="M415 56V535"/>
+<rect class="box-new" x="527" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="585" y="43" text-anchor="middle">知识服务</text>
+<path class="life" d="M585 56V535"/>
+<rect class="box" x="697" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="755" y="43" text-anchor="middle">模型</text>
+<path class="life" d="M755 56V535"/>
+<rect class="box" x="867" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="925" y="43" text-anchor="middle">PostgreSQL</text>
+<path class="life" d="M925 56V535"/>
+<rect class="frag" x="26" y="222" width="948" height="208" rx="3"/>
+<rect class="frag-tab" x="26" y="222" width="52" height="21" rx="3"/>
+<text class="t-frag" x="52" y="237" text-anchor="middle">loop</text>
+<text class="t-s halo" x="91" y="237" text-anchor="start">分析 / 设计 / 评审 · 失败时按预算重试</text>
+<text class="t-s halo" x="160" y="85" text-anchor="middle">① 发起测试草案</text>
+<path class="ln-brand" d="M75 92H241" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="585" y="123" text-anchor="middle">② 校验项目和已确认规格，创建 test_draft 运行</text>
+<path class="ln-brand" d="M245 130H921" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="330" y="161" text-anchor="middle">③ 经 RQ 投递任务</text>
+<path class="ln-brand" d="M245 168H411" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="160" y="199" text-anchor="middle">④ 202 · 运行编号</text>
+<path class="ln-ret" d="M245 206H79" marker-end="url(#ah5)"/>
+<text class="t-s halo" x="500" y="256" text-anchor="middle">⑤ 检索项目证据</text>
+<path class="ln-brand" d="M415 263H581" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="500" y="294" text-anchor="middle">⑥ 证据与引用</text>
+<path class="ln-ret" d="M585 301H419" marker-end="url(#ah5)"/>
+<text class="t-s halo" x="585" y="332" text-anchor="middle">⑦ 发送 AC、证据与上次校验错误</text>
+<path class="ln-brand" d="M415 339H751" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="585" y="370" text-anchor="middle">⑧ 结构化输出</text>
+<path class="ln-ret" d="M755 377H419" marker-end="url(#ah5)"/>
+<text class="t-s halo" x="670" y="408" text-anchor="middle">⑨ 保留本次尝试、证据与校验结果</text>
+<path class="ln-brand" d="M415 415H921" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="670" y="446" text-anchor="middle">⑩ 写入用例草案，运行进入 awaiting_review</text>
+<path class="ln-brand" d="M415 453H921" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="160" y="484" text-anchor="middle">⑪ 查看运行详情</text>
+<path class="ln-brand" d="M75 491H241" marker-end="url(#ahb5)"/>
+<text class="t-s halo" x="160" y="522" text-anchor="middle">⑫ 返回步骤及草案</text>
+<path class="ln-ret" d="M245 529H79" marker-end="url(#ah5)"/>
+</svg></div>
+<figcaption>图 5 生成测试草案的正常时序。图中展示队列模式。每次尝试单独落库，证据缺失和重试用尽时按图 2 转人工。</figcaption></figure>
+<div class="prose"><h3>5.2 用例确认、门禁判定与审批</h3>
+<p>用例确认与首次门禁判定在同一事务内完成。人工审批由新的请求提交，不占用 Worker。旧确认集对新规格重检时，保留原始依据和当前检查版本。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 552" role="img" aria-label="确认与审批时序">
+<defs>
+<marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahw6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-warm" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="box" x="17" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="75" y="43" text-anchor="middle">项目成员</text>
+<path class="life" d="M75 56V535"/>
+<rect class="box-new" x="230" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="288" y="43" text-anchor="middle">API</text>
+<path class="life" d="M288 56V535"/>
+<rect class="box-new" x="442" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="500" y="43" text-anchor="middle">用例集服务</text>
+<path class="life" d="M500 56V535"/>
+<rect class="box-new" x="655" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="713" y="43" text-anchor="middle">R3 判定</text>
+<path class="life" d="M713 56V535"/>
+<rect class="box" x="867" y="20" width="116" height="36" rx="3"/>
+<text class="t-b" x="925" y="43" text-anchor="middle">PostgreSQL</text>
+<path class="life" d="M925 56V535"/>
+<rect class="frag" x="26" y="97" width="948" height="257" rx="3"/>
+<rect class="frag-tab" x="26" y="97" width="52" height="21" rx="3"/>
+<text class="t-frag" x="52" y="112" text-anchor="middle">txn</text>
+<text class="t-s halo" x="91" y="112" text-anchor="start">确认与判定 · 任一写入失败则整体回滚</text>
+<text class="t-s halo" x="181.5" y="85" text-anchor="middle">① 确认草案 · maintainer+</text>
+<path class="ln-brand" d="M75 92H284" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="394" y="142" text-anchor="middle">② 校验角色与草案版本</text>
+<path class="ln-brand" d="M288 149H496" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="712.5" y="180" text-anchor="middle">③ 锁定需求，读取当前规格及草案</text>
+<path class="ln-brand" d="M500 187H921" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="712.5" y="218" text-anchor="middle">④ 复验后写入确认集，结束生成运行</text>
+<path class="ln-brand" d="M500 225H921" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="606.5" y="256" text-anchor="middle">⑤ 当前 AC 与确认集</text>
+<path class="ln-brand" d="M500 263H709" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="606.5" y="294" text-anchor="middle">⑥ 覆盖矩阵、缺口与判定</text>
+<path class="ln-ret" d="M713 301H504" marker-end="url(#ah6)"/>
+<text class="t-s halo" x="712.5" y="332" text-anchor="middle">⑦ 写入门禁快照及事件，提交事务</text>
+<path class="ln-brand" d="M500 339H921" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="181.5" y="370" text-anchor="middle">⑧ 返回门禁编号与结果</text>
+<path class="ln-ret" d="M288 377H79" marker-end="url(#ah6)"/>
+<text class="t-s halo" x="181.5" y="408" text-anchor="middle">⑨ 批准或打回 · developer+</text>
+<path class="ln-brand" d="M75 415H284" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="606.5" y="446" text-anchor="middle">⑩ 检查版本、最新轮次与待批准状态</text>
+<path class="ln-brand" d="M288 453H921" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="606.5" y="484" text-anchor="middle">⑪ 记录人工决策，打回时同步创建新草案</text>
+<path class="ln-brand" d="M288 491H921" marker-end="url(#ahb6)"/>
+<text class="t-s halo" x="181.5" y="522" text-anchor="middle">⑫ 返回审批结果</text>
+<path class="ln-ret" d="M288 529H79" marker-end="url(#ah6)"/>
+</svg></div>
+<figcaption>图 6 确认、判定和审批的时序。图中按 R3 通过绘制。若存在缺口，流程在第 ⑧ 步返回阻断原因，不能执行审批。规格升级后的重检复用第 ⑤ 至 ⑦ 步。</figcaption></figure>
+</section>
+<section class="prose" id="s6">
+<h2>6 接口一览（v5.0 新增）</h2>
+<p>以下为拟新增的接口，统一前缀为 <code>/api/v1</code>。路径中的资源 ID 必须属于当前项目。运行步骤沿用 <code>GET /runs/{id}/steps</code>。</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">方法</th><th scope="col">路径</th><th scope="col">最低角色</th><th scope="col">行为</th></tr></thead>
+<tbody><tr><td><code>POST</code></td><td><code>/requirements/{id}/test-drafts</code></td><td>developer</td><td>创建运行，返回 202 和 run_id</td></tr>
+<tr><td><code>GET</code></td><td><code>/projects/{key}/tests</code></td><td>viewer</td><td>按项目列出需求及测试状态</td></tr>
+<tr><td><code>GET</code></td><td><code>/requirements/{id}/tests</code></td><td>viewer</td><td>查看用例集、规格版本、校验结果与证据</td></tr>
+<tr><td><code>POST</code></td><td><code>/test-sets/{id}/fork</code></td><td>developer</td><td>基于当前规格派生草案，保留父版本</td></tr>
+<tr><td><code>PATCH</code></td><td><code>/test-sets/{id}</code></td><td>developer</td><td>按 revision 保存草案并返回字段错误</td></tr>
+<tr><td><code>POST</code></td><td><code>/test-sets/{id}/confirm</code></td><td>maintainer</td><td>锁定用例集并返回首轮门禁结果</td></tr>
+<tr><td><code>POST</code></td><td><code>/test-sets/{id}/gates</code></td><td>developer</td><td>以当前规格重检，重复请求返回已有记录</td></tr>
+<tr><td><code>GET</code></td><td><code>/projects/{key}/gates</code></td><td>viewer</td><td>按项目、需求和状态查询门禁历史</td></tr>
+<tr><td><code>GET</code></td><td><code>/gates/{id}</code></td><td>viewer</td><td>读取当时的矩阵、规则、引用与审批记录</td></tr>
+<tr><td><code>POST</code></td><td><code>/gates/{id}/decision</code></td><td>developer</td><td>提交 approve 或 reject，打回必须填写原因</td></tr></tbody></table></div>
+<p>越权返回 403，版本冲突、重复审批或状态不允许返回 409，字段校验失败返回 422 和错误路径。服务端从当前身份确定操作者，覆盖计数和判定结果只由服务端计算。</p>
+</section>
+<section id="s7">
+<div class="prose"><h2>7 部署与配置</h2>
+<h3>7.1 Compose 部署</h3>
+<p>沿用现有 web、api、worker、postgres、redis 五个服务。新增表通过 Alembic 迁移建立，测试草案与门禁不需要独立的执行容器。</p></div>
+<figure><div class="canvas"><svg viewBox="0 0 1000 340" role="img" aria-label="v5 Compose 部署">
+<defs><marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 10 5 0 10z"/></marker>
+<marker id="ahb7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-brand" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone-mid" x="20" y="20" width="700" height="300" rx="4"/>
+<text class="t-zone" x="36" y="40">docker compose · 测试与质量保障</text>
+<rect class="box-new" x="40" y="60" width="150" height="80" rx="2"/><text class="t-b" x="115" y="92" text-anchor="middle">web</text><text class="t-m" x="115" y="112" text-anchor="middle">:5173 → 宿主机</text><text class="t-s" x="115" y="132" text-anchor="middle">测试与门禁页面</text>
+<rect class="box-new" x="220" y="60" width="150" height="80" rx="2"/><text class="t-b on-new" x="295" y="92" text-anchor="middle">api</text><text class="t-m on-new" x="295" y="112" text-anchor="middle">:8000 → 宿主机</text><text class="t-s on-new" x="295" y="132" text-anchor="middle">FastAPI · 用例 / 门禁</text>
+<rect class="box-new" x="400" y="60" width="150" height="80" rx="2"/><text class="t-b on-new" x="475" y="92" text-anchor="middle">worker</text><text class="t-m on-new" x="475" y="112" text-anchor="middle">rq worker runs</text><text class="t-s on-new" x="475" y="132" text-anchor="middle">测试工作流 · 知识服务</text>
+<rect class="box" x="40" y="190" width="150" height="90" rx="2"/><text class="t-b" x="115" y="216" text-anchor="middle">volumes</text><text class="t-s" x="115" y="238" text-anchor="middle">pgdata/ · workspaces/</text><text class="t-s" x="115" y="258" text-anchor="middle">knowledge/（只读）</text>
+<rect class="box" x="220" y="190" width="150" height="70" rx="2"/><text class="t-b" x="295" y="218" text-anchor="middle">postgres</text><text class="t-m" x="295" y="240" text-anchor="middle">pgvector · pg16</text>
+<rect class="box" x="400" y="190" width="150" height="70" rx="2"/><text class="t-b" x="475" y="218" text-anchor="middle">redis</text><text class="t-m" x="475" y="240" text-anchor="middle">redis:7 · runs</text>
+<path class="ln" d="M190 100 H216" marker-end="url(#ah7)"/>
+<path class="ln" d="M295 140 V186" marker-end="url(#ah7)"/>
+<path class="ln" d="M370 140 L415 186" marker-end="url(#ah7)"/>
+<path class="ln" d="M400 140 L345 186" marker-end="url(#ah7)"/>
+<path class="ln" d="M475 190 V144" marker-end="url(#ah7)"/>
+<rect class="zone-mid" x="740" y="20" width="240" height="160" rx="4"/>
+<text class="t-zone" x="756" y="40">外部服务</text>
+<rect class="box" x="760" y="52" width="200" height="46" rx="2"/><text class="t-b" x="860" y="72" text-anchor="middle">DeepSeek API</text><text class="t-s" x="860" y="90" text-anchor="middle">对话模型</text>
+<rect class="box" x="760" y="110" width="200" height="56" rx="2"/><text class="t-b" x="860" y="132" text-anchor="middle">Embedding 服务</text><text class="t-s" x="860" y="150" text-anchor="middle">Fake 离线 / OpenAI 兼容</text>
+<rect class="zone-low" x="740" y="200" width="240" height="120" rx="4"/>
+<text class="t-zone t-warn" x="756" y="220">配置</text>
+<text class="t-m" x="756" y="244">RUN_MODE=queue</text>
+<text class="t-m" x="756" y="264">PROVIDER=fake / deepseek</text>
+<text class="t-m" x="756" y="284">EMBEDDING_PROVIDER=fake</text>
+<text class="t-s" x="756" y="304">离线示例 · 知识目录只读</text>
+<path class="ln-brand" d="M550 80 H726 V75 H756" marker-end="url(#ahb7)"/>
+<path class="ln-brand" d="M550 118 H732 V138 H756" marker-end="url(#ahb7)"/>
+</svg></div>
+<figcaption>图 7 v5 Compose 部署。图中只画测试流程依赖的服务。API 与 Worker 使用同一版应用和数据库结构，Worker 在队列模式下访问模型。离线演示可将模型与向量服务均切换为 fake。</figcaption></figure>
+<div class="prose"><h3>7.2 配置项</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">配置项</th><th scope="col">取值</th><th scope="col">用途</th></tr></thead>
+<tbody><tr><td><code>RUN_MODE</code></td><td>queue / inline</td><td>队列模式通过 RQ 执行，离线验收可在进程内执行。</td></tr>
+<tr><td><code>PROVIDER</code>、<code>EMBEDDING_PROVIDER</code></td><td>沿用现有配置</td><td>分别选择生成和检索服务，离线演示均可设为 fake。</td></tr>
+<tr><td><code>WORKFLOW_MAX_ATTEMPTS</code></td><td>默认 2</td><td>单步尝试上限。预算耗尽保留失败信息并转人工。</td></tr>
+<tr><td><code>WORKFLOW_MAX_DESIGN_ROUNDS</code></td><td>默认 1</td><td>评审要求重新设计时的修订预算。</td></tr></tbody></table></div></div>
+</section>
+<section class="prose" id="s8">
+<h2>8 测试与交付</h2>
+<h3>8.1 测试对照</h3>
+<p>下表为 v5.0 的验收场景，供实现和回归测试使用。</p>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">场景</th><th scope="col">验收条件</th></tr></thead>
+<tbody><tr><td>生成与重试</td><td>错误能定位到单条 TC 的字段。证据不足或预算耗尽转人工，续跑能追溯前次错误。</td></tr>
+<tr><td>草案确认</td><td>缺场景、缺引用、缺 AC 或版本过期时拒绝确认。确认后不能原地编辑，重复请求不新增轮次。</td></tr>
+<tr><td>跨版本重检</td><td>以图 4 的 PAY-12 为例，新增验收标准后应阻断，补齐并确认用例后应进入待批准状态。改写条目不得继承原覆盖，纯重排仍可匹配。</td></tr>
+<tr><td>批准与打回</td><td>阻断和旧轮次不可批准。打回产生可编辑草案，原规则判定、用例和证据仍可查看。</td></tr>
+<tr><td>项目权限与并发</td><td>验证角色权限、跨项目隔离、证据脱敏及两人同时审批时只有一次成功。</td></tr>
+<tr><td>交付链路回归</td><td>确认测试用例与批准门禁不推进代码运行，不触发修复，不改变需求看板主阶段。</td></tr></tbody></table></div>
+<h3>8.2 交付物</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">交付物</th><th scope="col">位置</th><th scope="col">说明</th></tr></thead>
+<tbody><tr><td>架构设计</td><td><code>docs/architecture-v5.html</code></td><td>分层架构、工作流、门禁、时序与接口契约</td></tr>
+<tr><td>设计原型</td><td><code>versions/v5-quality/design/</code></td><td>浏览器本地演示，覆盖用例编辑、规则判定与审批历史</td></tr>
+<tr><td>参考实现</td><td><code>versions/v5-quality/reference/</code></td><td>目标目录，用于存放工作台、服务端、迁移与验收测试，保持既有版本可独立运行</td></tr></tbody></table></div>
+<h3>8.3 版本路线</h3>
+<p>v5.0 的范围是测试草案生成、用例确认、R3 覆盖检查与人工审批。后续接入逐项执行结果与扫描证据后，再启用 R1、R2 和修复后的回归验证。</p>
+</section>
+</main>
+<script>
+(()=>{const r=document.documentElement,k='sc.arch.v5.theme',s=localStorage.getItem(k);
+if(s)r.dataset.theme=s;else if(matchMedia('(prefers-color-scheme: dark)').matches)r.dataset.theme='dark';
+document.getElementById('themeBtn').onclick=()=>{r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';localStorage.setItem(k,r.dataset.theme);};})();
+</script>
+</body>
+</html>
